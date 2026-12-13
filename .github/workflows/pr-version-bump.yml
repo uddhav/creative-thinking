@@ -46,6 +46,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write # dispatches ci.yml on the bump branch; see "Run CI on the bump PR"
     env:
       # This job commits and pushes. Without this, `npm ci` installs husky and
       # the hooks fire on the runner: pre-commit runs the full suite again, and
@@ -310,6 +311,22 @@ jobs:
             --head "$branch_name" \
             --label "release" \
             --label "automated"
+
+      # A PR opened with GITHUB_TOKEN starts no pull_request workflows: GitHub
+      # does not let GITHUB_TOKEN events create new workflow runs, except
+      # workflow_dispatch and repository_dispatch. So every bump PR sat with
+      # no CI (#526, #536), and a bump that broke the docs rewrite above or
+      # the lockfile would merge and tag untested. ci.yml takes
+      # workflow_dispatch, so dispatch it on the bump branch; its checks run
+      # against the bump commit, which is the PR's head. semantic-release.yml
+      # dispatches this workflow the same way.
+      - name: Run CI on the bump PR
+        if: steps.bump.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run ci.yml --ref "$branch_name"
+          echo "Dispatched ci.yml on $branch_name"
 
       # Exactly one open bump PR, always the newest.
       #
