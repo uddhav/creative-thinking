@@ -78,6 +78,12 @@ export interface SessionData {
     name?: string;
     pathMemory?: PathMemory;
     /**
+     * The stored record's version when this copy was loaded or last saved.
+     * Absent on a session that has never touched the store, which saves as a
+     * new record. Per-process bookkeeping, never written into the record.
+     */
+    persistedVersion?: number;
+    /**
      * Per-process. Never persisted (the session file carries `pathMemory`, from
      * which load rebuilds the manager) and never exported. Its subsystems'
      * learning slots have no production writer: the escape protocols have no

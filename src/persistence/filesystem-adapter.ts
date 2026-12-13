@@ -10,6 +10,7 @@ import os from 'os';
 import type { PersistenceAdapter } from './adapter.js';
 import type { PlanThinkingSessionOutput } from '../types/planning.js';
 import type {
+  SaveOptions,
   SessionState,
   SessionMetadata,
   ListOptions,
@@ -18,7 +19,13 @@ import type {
   PersistenceConfig,
   StorageFormat,
 } from './types.js';
-import { PersistenceError, PersistenceErrorCode } from './types.js';
+import {
+  PersistenceError,
+  PersistenceErrorCode,
+  acceptsVersion,
+  nextVersion,
+  versionConflict,
+} from './types.js';
 import { ExportFactory } from '../export/index.js';
 import { ErrorFactory } from '../errors/enhanced-errors.js';
 
@@ -28,6 +35,51 @@ import { ErrorFactory } from '../errors/enhanced-errors.js';
  */
 function tempPathBeside(target: string): string {
   return path.join(path.dirname(target), `.${path.basename(target)}.${randomUUID()}.tmp`);
+}
+
+/** How long to wait for another writer's lock before giving up. */
+const LOCK_WAIT_MS = 2000;
+/** A lock older than this was left by a writer that died; take it over. */
+const LOCK_STALE_MS = 30_000;
+
+/**
+ * Run `fn` while holding an exclusive lock file beside `target`.
+ *
+ * Two server processes can share one PERSISTENCE_PATH, and a versioned save
+ * has to read the stored version and replace the file with nothing in
+ * between. `open(..., 'wx')` fails when the file exists, on every platform
+ * Node supports, which makes the lock file a cross-process mutex. Dot-prefixed
+ * and without a .json suffix, so listing and stats skip it.
+ */
+async function withFileLock<T>(target: string, fn: () => Promise<T>): Promise<T> {
+  const lockPath = path.join(path.dirname(target), `.${path.basename(target)}.lock`);
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      const handle = await fs.open(lockPath, 'wx', 0o600);
+      await handle.close();
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      const stats = await fs.stat(lockPath).catch(() => null);
+      if (stats && Date.now() - stats.mtimeMs > LOCK_STALE_MS) {
+        await fs.unlink(lockPath).catch(() => {});
+        continue;
+      }
+      if (Date.now() > deadline) {
+        throw new PersistenceError(
+          `Timed out waiting for another writer to finish with ${path.basename(target)}`,
+          PersistenceErrorCode.IO_ERROR
+        );
+      }
+      await new Promise(resolve => setTimeout(resolve, 10 + Math.random() * 20));
+    }
+  }
+  try {
+    return await fn();
+  } finally {
+    await fs.unlink(lockPath).catch(() => {});
+  }
 }
 
 /**
@@ -105,9 +157,58 @@ export class FilesystemAdapter implements PersistenceAdapter {
     }
   }
 
-  async save(sessionId: string, state: SessionState): Promise<void> {
+  async save(sessionId: string, state: SessionState, options?: SaveOptions): Promise<void> {
     this.ensureInitialized();
 
+    const expected = options?.expectedVersion;
+    if (expected === undefined) {
+      return this.writeSession(sessionId, state);
+    }
+    const sessionPath = this.getSessionPath(sessionId);
+    return withFileLock(sessionPath, async () => {
+      const found = await this.readVersion(sessionPath);
+      if (!acceptsVersion(expected, found)) {
+        throw versionConflict(sessionId, expected, found);
+      }
+      await this.writeSession(sessionId, {
+        ...state,
+        version: options?.newVersion ?? nextVersion(expected),
+      });
+    });
+  }
+
+  async getVersion(sessionId: string): Promise<number | null> {
+    this.ensureInitialized();
+    return this.readVersion(this.getSessionPath(sessionId));
+  }
+
+  /** The record's version: null with no file, 0 for a file from before versioning. */
+  private async readVersion(sessionPath: string): Promise<number | null> {
+    let raw: string;
+    try {
+      raw = await fs.readFile(sessionPath, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw new PersistenceError(
+        `Failed to read session version: ${String(error)}`,
+        PersistenceErrorCode.IO_ERROR,
+        error
+      );
+    }
+    try {
+      const parsed = JSON.parse(raw) as { data?: { version?: unknown } };
+      const version = parsed.data?.version;
+      return typeof version === 'number' ? version : 0;
+    } catch (error) {
+      throw new PersistenceError(
+        `Session file is not valid JSON: ${path.basename(sessionPath)}`,
+        PersistenceErrorCode.CORRUPTION,
+        error
+      );
+    }
+  }
+
+  private async writeSession(sessionId: string, state: SessionState): Promise<void> {
     const sessionPath = this.getSessionPath(sessionId);
     const metadataPath = this.getMetadataPath(sessionId);
 
@@ -217,6 +318,12 @@ export class FilesystemAdapter implements PersistenceAdapter {
   async delete(sessionId: string): Promise<boolean> {
     this.ensureInitialized();
 
+    // Under the same lock as a versioned save, so a delete cannot land between
+    // a save's version check and its rename and be undone by it.
+    return withFileLock(this.getSessionPath(sessionId), () => this.deleteFiles(sessionId));
+  }
+
+  private async deleteFiles(sessionId: string): Promise<boolean> {
     const sessionPath = this.getSessionPath(sessionId);
     const metadataPath = this.getMetadataPath(sessionId);
 

@@ -18,7 +18,7 @@
  */
 import type { PersistenceAdapter } from './adapter.js';
 import type { PlanThinkingSessionOutput } from '../types/planning.js';
-import type { SessionState, SessionMetadata, ListOptions, SearchQuery, ExportFormat, PersistenceConfig } from './types.js';
+import type { SaveOptions, SessionState, SessionMetadata, ListOptions, SearchQuery, ExportFormat, PersistenceConfig } from './types.js';
 /**
  * PostgreSQL adapter using JSONB for session storage
  */
@@ -32,7 +32,8 @@ export declare class PostgresAdapter implements PersistenceAdapter {
      */
     private createTablesIfNeeded;
     private ensureInitialized;
-    save(sessionId: string, state: SessionState): Promise<void>;
+    save(sessionId: string, state: SessionState, options?: SaveOptions): Promise<void>;
+    getVersion(sessionId: string): Promise<number | null>;
     load(sessionId: string): Promise<SessionState | null>;
     delete(sessionId: string): Promise<boolean>;
     exists(sessionId: string): Promise<boolean>;

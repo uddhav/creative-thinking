@@ -3,7 +3,7 @@
  */
 import type { PersistenceAdapter } from './adapter.js';
 import type { PlanThinkingSessionOutput } from '../types/planning.js';
-import type { SessionState, SessionMetadata, ListOptions, SearchQuery, ExportFormat, PersistenceConfig } from './types.js';
+import type { SaveOptions, SessionState, SessionMetadata, ListOptions, SearchQuery, ExportFormat, PersistenceConfig } from './types.js';
 /**
  * Filesystem-based persistence adapter
  * Stores sessions as JSON files in a directory structure
@@ -13,9 +13,14 @@ export declare class FilesystemAdapter implements PersistenceAdapter {
     private initialized;
     private config;
     initialize(config: PersistenceConfig): Promise<void>;
-    save(sessionId: string, state: SessionState): Promise<void>;
+    save(sessionId: string, state: SessionState, options?: SaveOptions): Promise<void>;
+    getVersion(sessionId: string): Promise<number | null>;
+    /** The record's version: null with no file, 0 for a file from before versioning. */
+    private readVersion;
+    private writeSession;
     load(sessionId: string): Promise<SessionState | null>;
     delete(sessionId: string): Promise<boolean>;
+    private deleteFiles;
     exists(sessionId: string): Promise<boolean>;
     list(options?: ListOptions): Promise<SessionMetadata[]>;
     search(query: SearchQuery): Promise<SessionMetadata[]>;

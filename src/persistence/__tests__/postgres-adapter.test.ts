@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { PostgresAdapter } from '../postgres-adapter.js';
-import { PersistenceError } from '../types.js';
+import { PersistenceError, PersistenceErrorCode } from '../types.js';
 import type { Pool, PoolClient, QueryResult } from 'pg';
 
 // Mock pg module
@@ -760,6 +760,140 @@ describe('PostgresAdapter', () => {
       await adapter.close(); // Should not throw
 
       expect(adapter).toBeDefined();
+    });
+  });
+  describe('versioned saves', () => {
+    const state = {
+      id: 'v-session',
+      problem: 'Keep two writers from losing each other',
+      technique: 'six_hats' as const,
+      currentStep: 1,
+      totalSteps: 6,
+      history: [],
+      branches: {},
+      insights: [],
+    };
+
+    beforeEach(async () => {
+      await adapter.initialize({
+        adapter: 'postgres',
+        options: { connectionString: 'postgres://localhost/test' },
+      });
+      mockPool = (adapter as any).pool;
+    });
+
+    const lastSave = () => {
+      const call = vi.mocked(mockPool.query).mock.calls[0] as unknown as [string, unknown[]];
+      return { sql: call[0], values: call[1] };
+    };
+
+    it('creates or replaces a pre-versioning row only at expected version 0', async () => {
+      vi.mocked(mockPool.query).mockResolvedValue({ rows: [], rowCount: 1 } as any);
+
+      await adapter.save(state.id, state, { expectedVersion: 0, newVersion: 77 });
+
+      const { sql, values } = lastSave();
+      expect(sql).toContain('ON CONFLICT (id) DO UPDATE');
+      expect(sql).toMatch(
+        /WHERE COALESCE\(\(creative_sessions\.state->>'version'\)::bigint, 0\) = 0/
+      );
+      expect(JSON.parse(values[5] as string).version).toBe(77);
+    });
+
+    it('only updates, never inserts, past version 0', async () => {
+      vi.mocked(mockPool.query).mockResolvedValue({ rows: [], rowCount: 1 } as any);
+
+      await adapter.save(state.id, state, { expectedVersion: 5 });
+
+      const { sql, values } = lastSave();
+      expect(sql).not.toContain('INSERT');
+      expect(sql).toMatch(/UPDATE creative_sessions SET/);
+      expect(sql).toMatch(/= \$15::bigint/);
+      expect(values[14]).toBe(5);
+      expect(JSON.parse(values[5] as string).version).toBe(6);
+    });
+
+    it('reports a refused write as a CONFLICT naming the stored version', async () => {
+      vi.mocked(mockPool.query)
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 } as any) // the conditional write
+        .mockResolvedValueOnce({ rows: [{ version: '9' }], rowCount: 1 } as any); // getVersion
+
+      const error = await adapter
+        .save(state.id, state, { expectedVersion: 5 })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PersistenceError);
+      expect((error as PersistenceError).code).toBe(PersistenceErrorCode.CONFLICT);
+      expect((error as PersistenceError).details).toMatchObject({
+        expectedVersion: 5,
+        storedVersion: 9,
+      });
+    });
+
+    it('reads a row without a version as version 0, and no row as null', async () => {
+      vi.mocked(mockPool.query)
+        .mockResolvedValueOnce({ rows: [{ version: '0' }], rowCount: 1 } as any)
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 } as any);
+
+      expect(await adapter.getVersion(state.id)).toBe(0);
+      expect(await adapter.getVersion(state.id)).toBeNull();
+    });
+
+    it('keeps the old overwrite for saves that name no version', async () => {
+      vi.mocked(mockPool.query).mockResolvedValue({ rows: [], rowCount: 1 } as any);
+
+      await adapter.save(state.id, state);
+
+      const { sql, values } = lastSave();
+      expect(sql).toContain('ON CONFLICT (id) DO UPDATE');
+      expect(sql).not.toContain('WHERE');
+      expect(values).toHaveLength(14);
+    });
+  });
+
+  describe('schema setup', () => {
+    it('runs behind an advisory lock in one transaction', async () => {
+      await adapter.initialize({
+        adapter: 'postgres',
+        options: { connectionString: 'postgres://localhost/test' },
+      });
+      const client = await ((adapter as any).pool as Pool).connect();
+      const sql = vi.mocked(client.query).mock.calls.map(c => String(c[0]));
+
+      expect(sql[0]).toBe('BEGIN');
+      expect(sql[1]).toContain('pg_advisory_xact_lock');
+      expect(sql.at(-1)).toBe('COMMIT');
+      expect(client.release).toHaveBeenCalled();
+    });
+
+    it('returns the client and fails, rather than hanging, when setup errors', async () => {
+      // pool.end() waits for every client to come back. The old code skipped
+      // release on a DDL error, so a start that raced another instance's
+      // schema setup ("tuple concurrently updated") never finished.
+      const pg = await import('pg');
+      const failing = {
+        query: vi.fn((sql: string) =>
+          String(sql).includes('CREATE TABLE')
+            ? Promise.reject(new Error('tuple concurrently updated'))
+            : Promise.resolve({ rows: [], rowCount: 0 })
+        ),
+        release: vi.fn(),
+      };
+      const end = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(pg.default.Pool).mockImplementationOnce(function () {
+        return { connect: vi.fn().mockResolvedValue(failing), query: vi.fn(), end };
+      });
+
+      await expect(
+        adapter.initialize({
+          adapter: 'postgres',
+          options: { connectionString: 'postgres://localhost/test' },
+        })
+      ).rejects.toThrow(PersistenceError);
+
+      expect(failing.query).toHaveBeenCalledWith('ROLLBACK');
+      expect(failing.release).toHaveBeenCalledTimes(1);
+      expect(end).toHaveBeenCalled();
     });
   });
 });

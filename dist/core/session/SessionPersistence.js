@@ -2,7 +2,7 @@
  * SessionPersistence - Handles session persistence operations
  * Extracted from SessionManager to improve maintainability
  */
-import { historyInput } from '../../persistence/types.js';
+import { historyInput, isVersionConflict, nextVersion, } from '../../persistence/types.js';
 import { createAdapter, getDefaultConfig } from '../../persistence/factory.js';
 import { PersistenceError, ErrorCode } from '../../errors/types.js';
 export class SessionPersistence {
@@ -85,10 +85,17 @@ export class SessionPersistence {
         }
         try {
             const sessionState = this.convertToSessionState(sessionId, session, reflexivity);
-            await this.persistenceAdapter.save(sessionId, sessionState);
+            // Conditional on the version this copy was read at, so a copy that
+            // another process has moved past, or deleted, cannot overwrite it.
+            const expectedVersion = session.persistedVersion ?? 0;
+            const newVersion = nextVersion(expectedVersion);
+            await this.persistenceAdapter.save(sessionId, sessionState, { expectedVersion, newVersion });
+            session.persistedVersion = newVersion;
         }
         catch (error) {
-            if (error instanceof PersistenceError) {
+            // A conflict passes through as the store's own error, so the caller can
+            // tell "someone else wrote first" from "the write failed".
+            if (error instanceof PersistenceError || isVersionConflict(error)) {
                 throw error;
             }
             throw new PersistenceError(ErrorCode.PERSISTENCE_ERROR, `Failed to save session ${sessionId}`, 'saveSession', { originalError: error });
@@ -212,6 +219,16 @@ export class SessionPersistence {
         return this.persistenceAdapter.cleanup(olderThan);
     }
     /**
+     * The stored version of a session, or undefined when the store cannot say
+     * (no adapter, or one without versioning). null means no record.
+     */
+    async getStoredVersion(sessionId) {
+        await this.initialize();
+        if (!this.persistenceAdapter?.getVersion)
+            return undefined;
+        return this.persistenceAdapter.getVersion(sessionId);
+    }
+    /**
      * Get the persistence adapter
      */
     getPersistenceAdapter() {
@@ -262,6 +279,7 @@ export class SessionPersistence {
             tags: sessionState.tags,
             name: sessionState.name,
             pathMemory: sessionState.pathMemory,
+            persistedVersion: sessionState.version ?? 0,
             // Convert history back to ThinkingOperationData format
             history: sessionState.history.map(entry => ({
                 ...historyInput(entry),

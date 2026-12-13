@@ -18,7 +18,14 @@
  */
 import pkg from 'pg';
 const { Pool } = pkg;
-import { PersistenceError, PersistenceErrorCode } from './types.js';
+import { PersistenceError, PersistenceErrorCode, nextVersion, versionConflict } from './types.js';
+/**
+ * The record version as SQL. It lives inside the JSONB state, so tables made
+ * by v3 need no migration, and rows written before versioning read as 0.
+ */
+/** Advisory lock that serialises schema setup across instances ("CTSC"). */
+const SCHEMA_LOCK_KEY = 0x43545343;
+const STORED_VERSION = "COALESCE((creative_sessions.state->>'version')::bigint, 0)";
 /**
  * PostgreSQL adapter using JSONB for session storage
  */
@@ -47,14 +54,33 @@ export class PostgresAdapter {
             // failed start.
             connectionTimeoutMillis: 10000,
         });
-        // Test connection
+        // Test connection, and set up the schema once however many instances start.
+        //
+        // Two instances starting together (a deploy that overlaps revisions, the
+        // CLI beside a server) both ran the DDL below, and Postgres refuses the
+        // second CREATE OR REPLACE FUNCTION with "tuple concurrently updated". The
+        // error skipped client.release(), and pool.end() waits for every client to
+        // come back, so the start hung forever instead of failing and retrying.
+        // Now the DDL runs in one transaction behind an advisory lock, and the
+        // client is always returned.
+        let client = null;
         try {
-            const client = await this.pool.connect();
+            client = await this.pool.connect();
+            await client.query('BEGIN');
+            await client.query('SELECT pg_advisory_xact_lock($1)', [SCHEMA_LOCK_KEY]);
             await this.createTablesIfNeeded(client);
+            await client.query('COMMIT');
             client.release();
+            client = null;
             this.initialized = true;
         }
         catch (error) {
+            if (client) {
+                await client.query('ROLLBACK').catch(() => undefined);
+                // Passing the error discards the connection instead of pooling it.
+                client.release(error instanceof Error ? error : true);
+                client = null;
+            }
             // Close the pool, or every failed start leaves one behind.
             await this.pool.end().catch(() => undefined);
             this.pool = null;
@@ -166,11 +192,15 @@ export class PostgresAdapter {
         }
         return this.pool;
     }
-    async save(sessionId, state) {
+    async save(sessionId, state, options) {
         const pool = this.ensureInitialized();
+        const expected = options?.expectedVersion;
+        if (expected !== undefined) {
+            state = { ...state, version: options?.newVersion ?? nextVersion(expected) };
+        }
         const metadata = this.extractMetadata(state);
         const expiresAt = this.calculateExpiry();
-        const query = `
+        const upsert = `
       INSERT INTO creative_sessions (
         id, name, problem, technique, status,
         state, steps_completed, total_steps,
@@ -197,6 +227,23 @@ export class PostgresAdapter {
         completed_at = EXCLUDED.completed_at,
         expires_at = EXCLUDED.expires_at
     `;
+        // A versioned save is one conditional statement, so the check and the
+        // write cannot be split by another writer. Version 0 may create the row or
+        // replace one from before versioning. A higher version may only update a
+        // row still at that version: it never inserts, so a session deleted after
+        // this copy was read stays deleted.
+        const query = expected === undefined
+            ? upsert
+            : expected === 0
+                ? `${upsert} WHERE ${STORED_VERSION} = 0`
+                : `
+      UPDATE creative_sessions SET
+        name = $2, problem = $3, technique = $4, status = $5,
+        state = $6::jsonb, steps_completed = $7, total_steps = $8,
+        insights_count = $9, branches_count = $10, tags = $11::jsonb, metrics = $12::jsonb,
+        completed_at = $13, expires_at = $14
+      WHERE id = $1 AND ${STORED_VERSION} = $15::bigint
+    `;
         const values = [
             sessionId,
             state.name || null,
@@ -212,12 +259,29 @@ export class PostgresAdapter {
             JSON.stringify(state.metrics || {}),
             metadata.completedAt || null,
             expiresAt,
+            ...(expected ? [expected] : []),
         ];
+        let rowCount;
         try {
-            await pool.query(query, values);
+            rowCount = (await pool.query(query, values))?.rowCount;
         }
         catch (error) {
             throw new PersistenceError(`Failed to save session ${sessionId}`, PersistenceErrorCode.IO_ERROR, error);
+        }
+        if (expected !== undefined && (rowCount ?? 0) === 0) {
+            throw versionConflict(sessionId, expected, await this.getVersion(sessionId));
+        }
+    }
+    async getVersion(sessionId) {
+        const pool = this.ensureInitialized();
+        try {
+            const result = await pool.query(`SELECT ${STORED_VERSION} AS version FROM creative_sessions WHERE id = $1`, [sessionId]);
+            if (result.rows.length === 0)
+                return null;
+            return Number(result.rows[0].version);
+        }
+        catch (error) {
+            throw new PersistenceError(`Failed to read version of session ${sessionId}`, PersistenceErrorCode.IO_ERROR, error);
         }
     }
     async load(sessionId) {

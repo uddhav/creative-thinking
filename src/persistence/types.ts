@@ -2,6 +2,8 @@
  * Core types and interfaces for session persistence
  */
 
+import { randomInt } from 'node:crypto';
+
 // Type-only, so it is erased at compile time and creates no runtime cycle —
 // unlike LateralTechnique below, which is redeclared for exactly that reason.
 import type { PathMemory } from '../ergodicity/types.js';
@@ -237,6 +239,16 @@ export interface SessionState {
    * state yet" — the same position a fresh session starts from.
    */
   reflexivity?: PersistedReflexivity;
+
+  /**
+   * Which write of this record this is. A new record starts at a random
+   * number and each save that names the version it read writes the next one
+   * (see `nextVersion`); a store refuses the save when the stored number has
+   * moved on. Records written before this field
+   * existed lack it and read as version 0, so they load, resume and take
+   * their first versioned write like any other.
+   */
+  version?: number;
 }
 
 /**
@@ -337,6 +349,8 @@ export enum PersistenceErrorCode {
   CORRUPTION = 'CORRUPTION',
   IO_ERROR = 'IO_ERROR',
   EXPORT_FAILED = 'EXPORT_FAILED',
+  /** A versioned save named a version the store no longer holds. */
+  CONFLICT = 'CONFLICT',
 }
 
 /**
@@ -351,4 +365,55 @@ export class PersistenceError extends Error {
     super(message);
     this.name = 'PersistenceError';
   }
+}
+
+/** Options for `PersistenceAdapter.save`. */
+export interface SaveOptions {
+  /**
+   * The version the caller read. The save goes through only when the stored
+   * record is still at this version, or, for 0, when there is no record or
+   * the record predates versioning. Left out, the save overwrites whatever is
+   * there, which is what batch saves and imports want.
+   */
+  expectedVersion?: number;
+  /**
+   * The version to write when `expectedVersion` is given. Defaults to
+   * `nextVersion(expectedVersion)`; the caller passes it when it needs to
+   * know the number it wrote.
+   */
+  newVersion?: number;
+}
+
+/**
+ * The version a save made at `expected` writes.
+ *
+ * A record that starts out (expected 0) gets a random version, not 1. With a
+ * plain counter, a session deleted and started again under the same id came
+ * back at version 1, and a server still holding the old copy at version 1 saw
+ * nothing stale: its next save brought the deleted history back over the new
+ * session. A random start in 2^40 makes that repeat vanishingly unlikely; from
+ * there the version counts up by one per save.
+ */
+export function nextVersion(expected: number): number {
+  return expected === 0 ? randomInt(1, 2 ** 40) : expected + 1;
+}
+
+/** The store refused a save because another writer got there first. */
+export function versionConflict(sessionId: string, expected: number, found: number | null) {
+  return new PersistenceError(
+    found === null
+      ? `Session ${sessionId} was deleted after this copy was read`
+      : `Session ${sessionId} is at version ${found}, this copy was read at ${expected}`,
+    PersistenceErrorCode.CONFLICT,
+    { sessionId, expectedVersion: expected, storedVersion: found }
+  );
+}
+
+export function isVersionConflict(error: unknown): error is PersistenceError {
+  return error instanceof PersistenceError && error.code === PersistenceErrorCode.CONFLICT;
+}
+
+/** Whether a store holding `found` (null for no record) accepts a write read at `expected`. */
+export function acceptsVersion(expected: number, found: number | null): boolean {
+  return expected === 0 ? found === null || found === 0 : found === expected;
 }
