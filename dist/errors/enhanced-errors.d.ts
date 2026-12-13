@@ -239,6 +239,13 @@ export declare class ErrorFactory {
      */
     static stimulusRefused(technique: string, step: number, field: string, sent: string, assigned: string[]): WorkflowError;
     /**
+     * Strict order (v3.2.0): a step a technique cannot work without is missing
+     * the structured field its gate reads (the steelman named holder at step 3,
+     * the decision-changing findings at step 6). Advisory mode records the step
+     * and attaches the same message as a fields.<technique>.step<N> finding.
+     */
+    static requiredFieldRefused(technique: string, step: number, field: string, message: string): WorkflowError;
+    /**
      * Create a session expired error
      */
     static sessionExpired(sessionId: string, expiryMinutes: number): StateError;

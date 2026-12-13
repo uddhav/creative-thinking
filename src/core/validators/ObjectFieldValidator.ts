@@ -473,6 +473,7 @@ export class ObjectFieldValidator {
       first_principles: ['assumptions', 'components', 'fundamentalTruths'],
       neuro_computational: ['computationalModels', 'neuralMappings', 'patternGenerations'],
       anecdotal_signal: ['earlyWarnings'],
+      steelman_red_team: ['opposingHolders', 'decisiveFindings'],
     };
 
     const arrayFields = techniqueArrayFields[technique] || [];

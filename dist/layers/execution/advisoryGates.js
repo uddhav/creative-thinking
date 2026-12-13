@@ -2,11 +2,33 @@
 const MAX_FINDINGS_PER_STEP = 10;
 /**
  * Field-presence gates, verified row by row (rule 2 above):
+ * - steelman_red_team step 3 "Ideological Turing Test": guidance asks for the
+ *   named holders as `opposingHolders`, a schema-declared steelman field.
+ *   Enforced: a case nobody holds is one the plan was always going to beat.
  * - steelman_red_team step 5 "Run the Attack": guidance asks for the attack's
  *   failure modes; `failureModes` is a schema-declared shared risk field.
+ * - steelman_red_team step 6 "Independence and Consequence Check": guidance
+ *   asks for the decision-changing findings as `decisiveFindings`, a
+ *   schema-declared steelman field. Enforced: findings that could not change
+ *   the decision make the red team theatre. "None could, because …" is a
+ *   valid entry, so a robust target is not refused.
+ *
+ * A v3.1.1 probe ran all 7 steelman steps in enforcing mode with no named
+ * holder and no consequence; every step completed and only step 5 drew an
+ * advisory. The two enforced rows close that.
  */
 const FIELD_GATES = {
     steelman_red_team: {
+        3: [
+            {
+                field: 'opposingHolders',
+                min: 1,
+                enforced: true,
+                message: 'Ideological Turing Test recorded no opposingHolders: name the people or groups who ' +
+                    'actually hold the opposing view. A case no one is named as holding is one you ' +
+                    'invented, and you were always going to beat it.',
+            },
+        ],
         5: [
             {
                 field: 'failureModes',
@@ -15,8 +37,32 @@ const FIELD_GATES = {
                     'not named as data cannot be verified in step 6 or routed into later techniques.',
             },
         ],
+        6: [
+            {
+                field: 'decisiveFindings',
+                min: 1,
+                enforced: true,
+                message: 'Consequence Check recorded no decisiveFindings: name each finding that, if true, ' +
+                    'changes the decision, and who can make the change. If none could, send one entry ' +
+                    'saying so and why the target is robust.',
+            },
+        ],
     },
 };
+function countOf(value) {
+    return Array.isArray(value) ? value.length : value !== undefined ? 1 : 0;
+}
+/**
+ * The first enforced field gate this step fails, or undefined. Same predicate
+ * as the advisory finding (field presence only, never the output text), so a
+ * step refused under strict order is exactly a step that draws the finding
+ * under advisory.
+ */
+export function failedEnforcedFieldGate(input, techniqueLocalStep) {
+    const gates = FIELD_GATES[input.technique]?.[techniqueLocalStep] ?? [];
+    const failed = gates.find(gate => gate.enforced && countOf(input[gate.field]) < gate.min);
+    return failed ? { field: String(failed.field), message: failed.message } : undefined;
+}
 /**
  * One wording for the numbering verdict on both channels: the advisory finding
  * here and the strict refusal in strictStepOrder.ts. Both remedies are named
@@ -66,9 +112,7 @@ export function evaluateAdvisoryGates(input, techniqueLocalStep, plan, validatio
     // Source 2: declarative field-presence gates.
     const gates = FIELD_GATES[input.technique]?.[techniqueLocalStep] ?? [];
     for (const gate of gates) {
-        const value = input[gate.field];
-        const count = Array.isArray(value) ? value.length : value !== undefined ? 1 : 0;
-        if (count < gate.min) {
+        if (countOf(input[gate.field]) < gate.min) {
             findings.push({
                 gate: `fields.${input.technique}.step${techniqueLocalStep}`,
                 message: gate.message,

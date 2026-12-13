@@ -145,7 +145,9 @@ export const PLAN_THINKING_SESSION_TOOL: Tool = {
           "out-of-order step. 'enforcing' refuses an out-of-order step, a contradictory " +
           'numbering pairing, or an unassigned stimulus/provocation with E211 and records ' +
           'nothing; so does the process-level STEP_ORDER_ENFORCEMENT=strict, which a plan ' +
-          'cannot opt out of. Field-presence gates stay advisory under both.',
+          'cannot opt out of. Field-presence gates stay advisory under both, except the two ' +
+          'steelman_red_team gates (opposingHolders at step 3, decisiveFindings at step 6), ' +
+          'which enforcing refuses with E211.',
       },
       executionMode: {
         type: 'string',
@@ -902,6 +904,25 @@ export const EXECUTE_THINKING_STEP_TOOL: Tool = {
         items: { type: 'string' },
         description:
           'Ways the idea under examination can fail. Counted in the session risk metrics.',
+      },
+      opposingHolders: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'steelman_red_team step 3 (Ideological Turing Test). The specific people or groups ' +
+          'who actually hold the opposing view, e.g. a named colleague, competitor, team or ' +
+          'author. Missing at step 3 draws an advisory finding; under strict order it refuses ' +
+          'the step with E211.',
+      },
+      decisiveFindings: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'steelman_red_team step 6 (Independence and Consequence Check). Each finding from ' +
+          'step 5 that, if true, changes the decision, with who has the standing to make the ' +
+          'change. If no finding could, send one entry that says so and why the target is ' +
+          'robust. Missing at step 6 draws an advisory finding; under strict order it refuses ' +
+          'the step with E211.',
       },
       mitigations: {
         type: 'array',

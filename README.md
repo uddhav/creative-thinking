@@ -1367,8 +1367,9 @@ The server supports environment variables for advanced features:
   `verbosity` (default: `minimal` since 3.0.0; set `full` for the pre-3.0 shape). The size
   difference is re-priced in `evals/evidence/verbosity-repricing.md` (`npm run evals:verbosity`)
 - `STEP_ORDER_ENFORCEMENT=advisory|strict` - What happens to an out-of-order step, a contradictory
-  numbering pairing, or a stimulus the plan did not assign (default: advisory, which records the
-  step and redirects or flags it; `strict` refuses it with `E211` and records nothing). A plan's
+  numbering pairing, a stimulus the plan did not assign, or a `steelman_red_team` step 3 without
+  `opposingHolders` or step 6 without `decisiveFindings` (default: advisory, which records the step
+  and redirects or flags it; `strict` refuses it with `E211` and records nothing). A plan's
   `strictness: 'enforcing'` turns strict on for that plan alone.
 - `RUIN_RISK_VERDICT=off|on` - The keyword ruin verdict, its `ruinAssessment` response field and its
   escalation warnings on stderr (default: `off` since 3.2.0, because the keyword scan misread plain

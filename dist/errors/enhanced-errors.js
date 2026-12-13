@@ -429,6 +429,20 @@ export class ErrorFactory {
         ], { gate: 'stimulus.mismatch', technique, refusedStep: step, sent, assigned });
     }
     /**
+     * Strict order (v3.2.0): a step a technique cannot work without is missing
+     * the structured field its gate reads (the steelman named holder at step 3,
+     * the decision-changing findings at step 6). Advisory mode records the step
+     * and attaches the same message as a fields.<technique>.step<N> finding.
+     */
+    static requiredFieldRefused(technique, step, field, message) {
+        return new WorkflowError(ErrorCodes.STEP_OUT_OF_ORDER, `Step ${step} of ${technique} refused: nothing was recorded. ${message}`, [
+            `Re-send this step with ${field} as a non-empty array of strings.`,
+            "Strict order comes from STEP_ORDER_ENFORCEMENT=strict or the plan's strictness: enforcing; " +
+                `the default, advisory, records the step and attaches a fields.${technique}.step${step} ` +
+                'finding instead.',
+        ], { gate: `fields.${technique}.step${step}`, technique, refusedStep: step, field });
+    }
+    /**
      * Create a session expired error
      */
     static sessionExpired(sessionId, expiryMinutes) {

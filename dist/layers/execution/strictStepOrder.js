@@ -1,7 +1,7 @@
 import { SessionCompletionTracker } from '../../core/session/SessionCompletionTracker.js';
 import { ErrorFactory } from '../../errors/enhanced-errors.js';
 import { stepOrderIsStrict } from '../../config/StepOrderEnforcement.js';
-import { assignedStimuliFor, describeNumberingMismatch, } from './advisoryGates.js';
+import { assignedStimuliFor, describeNumberingMismatch, failedEnforcedFieldGate, } from './advisoryGates.js';
 import { guidanceContext } from './ExecutionResponseBuilder.js';
 // Stateless apart from its thresholds; one instance per module is enough.
 const completionTracker = new SessionCompletionTracker();
@@ -61,6 +61,14 @@ export function refuseIfStrict(args) {
         if (assigned.length > 0 && !assigned.includes(sent)) {
             throw ErrorFactory.stimulusRefused(input.technique, techniqueLocalStep, input.technique === 'po' ? 'provocation' : 'randomStimulus', sent, assigned);
         }
+    }
+    // Enforced field gates (v3.2.0): the steelman named holder (step 3) and
+    // decision-changing findings (step 6). Same predicate as the advisory
+    // finding; checked last so an order or numbering refusal, which names a
+    // different step to send, wins.
+    const failedGate = failedEnforcedFieldGate(input, techniqueLocalStep);
+    if (failedGate) {
+        throw ErrorFactory.requiredFieldRefused(input.technique, techniqueLocalStep, failedGate.field, failedGate.message);
     }
 }
 //# sourceMappingURL=strictStepOrder.js.map

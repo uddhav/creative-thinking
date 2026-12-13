@@ -66,6 +66,8 @@ export interface LateralThinkingInput {
     inventivePrinciples?: string[];
     viaNegativaRemovals?: string[];
     minimalSolution?: string;
+    opposingHolders?: string[];
+    decisiveFindings?: string[];
     risks?: string[];
     failureModes?: string[];
     mitigations?: string[];
