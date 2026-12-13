@@ -413,7 +413,7 @@ export class TechniqueRecommender {
                     // the wrong way. Promoting rather than demoting keeps the full
                     // authored order intact (0.92 > 0.88 > 0.85); demoting the runner-up
                     // would instead tie it with linguistic_forensics.
-                    reasoning: 'Systematic truth verification through established criteria',
+                    reasoning: 'Check claims against named evidence and independent sources',
                     effectiveness: TECHNIQUE_FIT.DEFINING,
                 });
                 recommendations.push({
