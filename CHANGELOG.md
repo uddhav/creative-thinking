@@ -1,3 +1,9 @@
+## [v3.1.2] - 2026-12-13
+
+### Changes from PR #535
+
+- fix: lead decision, evaluation and risk routes with critique techniques
+
 ## [v3.1.1] - 2026-11-24
 
 ### Changes from PR #525
