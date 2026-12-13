@@ -1,3 +1,9 @@
+## [v3.2.0] - 2026-12-13
+
+### Changes from PR #537
+
+- feat: v3.2.0 — 10 featured techniques, enforced Steelman gates, no credibility scoring
+
 ## [v3.1.1] - 2026-11-24
 
 ### Changes from PR #525
