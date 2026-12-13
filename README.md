@@ -518,15 +518,18 @@ Three new techniques provide systematic validation and truth assessment capabili
 
 #### Criteria-Based Analysis (CBA)
 
-Five-step structured approach for evaluating authenticity and validity:
+Five-step structured approach for checking a claim, document or proposal against its evidence:
 
 1. **Baseline Assessment** - Establish normal patterns and expected characteristics
-2. **Cognitive Criteria** - Evaluate logical consistency and detail richness
+2. **Cognitive Criteria** - Evaluate logical consistency and how well evidence supports each claim
 3. **Motivational Analysis** - Examine incentives and potential biases
-4. **Reality Monitoring** - Distinguish experienced vs. imagined elements
+4. **Reality Monitoring** - Check claims against independent sources and expected records
 5. **Validity Synthesis** - Integrate findings into confidence assessment
 
 Best for: Validating solutions, assessing information reliability, detecting flawed assumptions
+
+It does not score a person's honesty from wording or style. Since v3.2.0 discovery no longer
+recommends it; it runs when named, and v4 may remove it.
 
 #### Linguistic Forensics
 
