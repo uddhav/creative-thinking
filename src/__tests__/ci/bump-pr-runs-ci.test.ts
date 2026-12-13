@@ -1,11 +1,12 @@
 /**
  * Release bump PRs run CI.
  *
- * pr-version-bump.yml opens its PR with GITHUB_TOKEN, and GitHub starts no
- * pull_request workflows for events that token causes (only
- * workflow_dispatch and repository_dispatch get through). So #526 and #536
- * opened with no checks at all. The job now dispatches ci.yml on the bump
- * branch after it pushes. This test is the gate for the three parts that
+ * pr-version-bump.yml opens its PR with GITHUB_TOKEN. GitHub starts that
+ * PR's pull_request workflows but holds them as "action_required" until
+ * someone with write access approves them (#536's runs sat that way), so a
+ * bump PR shows no checks unless someone clicks. workflow_dispatch is exempt
+ * from the hold, so the job now dispatches ci.yml on the bump branch after it
+ * pushes. This test is the gate for the three parts that
  * make that work: the job may dispatch (actions: write), the dispatch names
  * ci.yml and the bump branch and comes after the push, and ci.yml still
  * accepts workflow_dispatch.

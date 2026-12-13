@@ -312,14 +312,15 @@ jobs:
             --label "release" \
             --label "automated"
 
-      # A PR opened with GITHUB_TOKEN starts no pull_request workflows: GitHub
-      # does not let GITHUB_TOKEN events create new workflow runs, except
-      # workflow_dispatch and repository_dispatch. So every bump PR sat with
-      # no CI (#526, #536), and a bump that broke the docs rewrite above or
-      # the lockfile would merge and tag untested. ci.yml takes
-      # workflow_dispatch, so dispatch it on the bump branch; its checks run
-      # against the bump commit, which is the PR's head. semantic-release.yml
-      # dispatches this workflow the same way.
+      # A PR opened with GITHUB_TOKEN does start its pull_request workflows,
+      # but GitHub holds them as "action_required" until someone with write
+      # access presses "Approve workflows to run" (seen on #536). Until then
+      # the PR shows no checks, and a bump that broke the docs rewrite above
+      # or the lockfile could merge and tag untested. workflow_dispatch is
+      # exempt from that hold, and ci.yml takes it, so dispatch it on the bump
+      # branch; its checks run against the bump commit, which is the PR's
+      # head. The held runs stay held; approving them adds a second CI run.
+      # semantic-release.yml dispatches this workflow the same way.
       - name: Run CI on the bump PR
         if: steps.bump.outputs.skip != 'true'
         env:
