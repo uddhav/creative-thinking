@@ -299,7 +299,10 @@ Registered via `TechniqueRegistry.registerHandlers()` (singleton).
 **Execution Flow**: `LateralThinkingServer` (src/index.ts) delegates to layer modules:
 
 - Discovery: `src/layers/discovery.ts` → `ProblemAnalyzer` + `TechniqueScorer` +
-  `TechniqueRecommender`
+  `TechniqueRecommender`. Since v3.2.0 discovery recommends only the 10 techniques in
+  `src/techniques/featured.ts` (category picks, crux injection, wildcards and quality fill all draw
+  from it); the other 22 stay valid by name, and `plan_thinking_session` warns when a plan names
+  one. A new technique is unlisted until it is added to that file.
 - Planning: `src/layers/planning.ts` → `ExecutionGraphGenerator` creates DAGs
 - Execution: `src/layers/execution.ts` → `ExecutionValidator` → `ErgodicityOrchestrator` →
   `ExecutionResponseBuilder`

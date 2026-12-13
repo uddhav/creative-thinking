@@ -351,9 +351,20 @@ reflexivity tracking. The collection includes 21 core creative techniques, 3 ana
 techniques, 4 behavioral economics techniques inspired by Rory Sutherland, 3 judgment and retention
 techniques, and 1 adversarial review technique:
 
+**Featured techniques (v3.2.0)**: `discover_techniques` recommends from 10 featured techniques only.
+Core: `steelman_red_team`, `competing_hypotheses`, `keeper_test`, `cognitive_bias_audit`,
+`six_hats`. On trial: `triz`, `po`, `random_entry`, `scamper`, `quantum_superposition`. Treat the
+recommendations as options to pick from. The other 22 techniques stay valid by name in
+`plan_thinking_session` and `execute_thinking_step`, and plans saved under v3 still resume. A plan
+that names one of them carries a warning that it is not recommended by default. For 11 of them
+(`criteria_based_analysis`, `linguistic_forensics`, `neural_state`, `neuro_computational`,
+`meta_learning`, `yes_and`, `design_thinking`, `temporal_work`, `cultural_integration`,
+`reverse_benchmarking`, `anecdotal_signal`) the warning adds that v4 may remove them. If you rely on
+one, open an issue.
+
 **Note**: The discovery layer includes a wildcard technique selection feature (17.5% probability by
 default, configurable via `WILDCARD_PROBABILITY` environment variable) that randomly includes an
-additional technique to prevent algorithmic pigeonholing and encourage unexpected insights.
+additional featured technique to prevent algorithmic pigeonholing and encourage unexpected insights.
 
 - **Six Thinking Hats Plus** - Multi-perspective analysis with meta-uncertainty awareness
 - **Provocative Operation (PO)** - Pattern-breaking through systematic verification
