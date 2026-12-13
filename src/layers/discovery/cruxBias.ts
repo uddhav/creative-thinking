@@ -25,13 +25,15 @@ import { TECHNIQUE_FIT } from './TechniqueRecommender.js';
  */
 export const CRUX_BIAS: Record<CruxType, Partial<Record<LateralTechnique, number>>> = {
   // The problem statement itself is suspect.
-  // v3.2.0: featured techniques only. A provocation breaks the frame,
-  // superposition holds rival framings open, and competing hypotheses test
-  // which reading of the problem the evidence supports.
+  // v3.2.0: featured techniques only. Competing hypotheses test which
+  // reading of the problem the evidence supports, superposition holds rival
+  // framings open, and a provocation breaks the frame. Critique leads because
+  // it beat a plain self-check in the Dec 2026 blind test; po made one answer
+  // worse there, so it ranks last.
   framing: {
-    po: TECHNIQUE_FIT.PRIMARY,
+    competing_hypotheses: TECHNIQUE_FIT.PRIMARY,
     quantum_superposition: TECHNIQUE_FIT.STRONG,
-    competing_hypotheses: TECHNIQUE_FIT.SOLID,
+    po: TECHNIQUE_FIT.SOLID,
   },
   // Named people disagree on a decision.
   contested: {

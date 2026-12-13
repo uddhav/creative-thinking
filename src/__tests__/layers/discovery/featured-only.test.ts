@@ -74,6 +74,24 @@ describe('discovery recommends featured techniques only (v3.2.0)', () => {
     }
   });
 
+  it('leads the framing crux with competing_hypotheses, not a provocation', () => {
+    const bias = CRUX_BIAS.framing;
+    const top = (Object.keys(bias) as LateralTechnique[]).sort(
+      (a, b) => (bias[b] ?? 0) - (bias[a] ?? 0)
+    )[0];
+    expect(top).toBe('competing_hypotheses');
+    const result = server.discoverTechniques({
+      problem: 'We keep fixing churn and it keeps coming back; maybe churn is the wrong problem',
+      crux: 'framing',
+    });
+    const d = JSON.parse(result.content[0]?.text || '{}') as Discovery;
+    const names = d.recommendations.map(r => r.technique);
+    expect(names).toContain('competing_hypotheses');
+    expect(names.indexOf('competing_hypotheses')).toBeLessThan(
+      names.includes('po') ? names.indexOf('po') : Number.POSITIVE_INFINITY
+    );
+  });
+
   it('never returns an unlisted technique across problems, cruxes and outcomes', () => {
     let rows = 0;
     for (const problem of PROBLEMS) {
