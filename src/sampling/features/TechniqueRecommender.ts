@@ -506,7 +506,7 @@ Focus on maximizing creative output and maintaining session flow.`;
         'Achieve convergence to optimal solutions',
       ],
       criteria_based_analysis: [
-        'Systematically evaluate authenticity and validity',
+        'Systematically check claims against their evidence',
         'Reduce cognitive biases in assessment',
         'Provide confidence scores for decisions',
       ],

@@ -8,8 +8,8 @@
  * for a plain "A or B?" decision and for a declared evaluation crux, and put
  * anecdotal_signal ahead of steelman_red_team for a declared risk crux.
  *
- * These tests pin the new order. criteria_based_analysis stays reachable for
- * validation problems, its home ground.
+ * These tests pin the new order. Since v3.2.0 criteria_based_analysis is
+ * unlisted, so validation problems lead with critique techniques too.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TechniqueRecommender } from '../../../layers/discovery/TechniqueRecommender.js';
@@ -87,7 +87,13 @@ describe('critique techniques lead decision, evaluation and risk routes', () => 
     }
   });
 
-  it('criteria_based_analysis stays reachable for validation problems', () => {
-    expect(fitted('validation', 'medium')).toContain('criteria_based_analysis');
+  it('validation problems lead with featured critique techniques', () => {
+    // criteria_based_analysis was the validation arm's lead until v3.2.0
+    // unlisted it; it stays callable by name, and plan_thinking_session warns
+    // that v4 may remove it.
+    const picks = fitted('validation', 'medium');
+    expect(picks).not.toContain('criteria_based_analysis');
+    expect(CRITIQUE).toContain(picks[0]);
+    expect(picks).toEqual(expect.arrayContaining(['competing_hypotheses', 'steelman_red_team']));
   });
 });

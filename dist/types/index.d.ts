@@ -173,6 +173,8 @@ export interface ExecuteThinkingStepInput {
     inventivePrinciples?: string[];
     viaNegativaRemovals?: string[];
     minimalSolution?: string;
+    opposingHolders?: string[];
+    decisiveFindings?: string[];
     risks?: string[];
     failureModes?: string[];
     mitigations?: string[];
@@ -402,6 +404,8 @@ export interface ThinkingOperationData {
     inventivePrinciples?: string[];
     viaNegativaRemovals?: string[];
     minimalSolution?: string;
+    opposingHolders?: string[];
+    decisiveFindings?: string[];
     risks?: string[];
     failureModes?: string[];
     mitigations?: string[];

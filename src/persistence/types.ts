@@ -117,6 +117,12 @@ export interface LateralThinkingInput {
   viaNegativaRemovals?: string[];
   minimalSolution?: string;
 
+  // Steelman Red Team gate fields (v3.2.0). Step 3: the named people or
+  // groups who hold the opposing view. Step 6: the findings that, if true,
+  // change the decision, each with who can make the change.
+  opposingHolders?: string[];
+  decisiveFindings?: string[];
+
   // Risk/adversarial fields
   risks?: string[];
   failureModes?: string[];

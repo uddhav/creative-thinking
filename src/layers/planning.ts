@@ -24,6 +24,7 @@ import { HumanisticQualityCoverage } from './discovery/HumanisticQualityCoverage
 import { PersonaGuidanceInjector } from '../personas/PersonaGuidanceInjector.js';
 import { DebateOrchestrator } from '../personas/DebateOrchestrator.js';
 import { applyAssignedStimulus } from '../techniques/decks/assignment.js';
+import { unlistedNotice } from '../techniques/featured.js';
 
 // Create singleton instances to avoid per-call allocation
 const personaResolver = new PersonaResolver();
@@ -121,6 +122,14 @@ export function planThinkingSession(
     planWarnings.push(
       `strictness "${strictness}" is not a recognized level ('advisory' or 'enforcing') — the plan behaves as 'advisory'.`
     );
+  }
+
+  // A technique discovery no longer recommends still plans and runs (v3.2.0
+  // changes no contract); the caller hears once per technique that it is
+  // unlisted, and for the 11 lowest-ranked that v4 may remove it.
+  for (const technique of new Set(techniques)) {
+    const notice = unlistedNotice(technique);
+    if (notice) planWarnings.push(notice);
   }
 
   // Sequence advice for each adjacent pair, in the caller's order (#240).

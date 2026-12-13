@@ -9,6 +9,7 @@ import { RuinRiskDiscovery } from '../../core/RuinRiskDiscovery.js';
 import { generateConstraintViolationFeedback } from '../../ergodicity/riskDiscoveryPrompts.js';
 import { RiskDismissalTracker } from '../../ergodicity/riskDismissalTracker.js';
 import { EscalationPromptGenerator } from '../../ergodicity/escalationPrompts.js';
+import { riskVerdictEnabled } from '../../config/RiskVerdict.js';
 export class RiskAssessmentOrchestrator {
     visualFormatter;
     dismissalTracker = new RiskDismissalTracker();
@@ -28,8 +29,10 @@ export class RiskAssessmentOrchestrator {
         const outputWords = input.output.toLowerCase().split(/\s+/);
         const problemWords = input.problem.toLowerCase().split(/\s+/);
         const allWords = [...outputWords, ...problemWords];
-        // Perform ruin risk assessment with adaptive language
-        if (requiresRuinCheck(input.technique, allWords)) {
+        // Keyword ruin verdict: off unless RUIN_RISK_VERDICT=on (v3.2.0). When
+        // off, no verdict is computed, nothing reaches `ruinAssessment`, the
+        // dismissal tracker or stderr. See config/RiskVerdict.ts for why.
+        if (riskVerdictEnabled() && requiresRuinCheck(input.technique, allWords)) {
             const ruinAssessment = this.performRuinAssessment(input, session);
             result.ruinRiskAssessment = ruinAssessment.ruinRiskAssessment;
             if (ruinAssessment.escalationRequired) {

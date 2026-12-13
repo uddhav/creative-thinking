@@ -172,12 +172,10 @@ describe('response verbosity (default server)', { retry: 0 }, () => {
     expect(data.nextStepGuidance).toBeDefined();
     expect(data.ergodicityMetrics, 'verdict fields must survive minimal').toBeDefined();
 
-    // scamper always gets a ruin check; its verdict survives, its prompt does
-    // not (it was boilerplate plus a quote of the caller's own text).
-    const ruin = data.ruinAssessment as Record<string, unknown> | undefined;
-    if (ruin) {
-      expect(ruin.prompt).toBeUndefined();
-    }
+    // The keyword ruin verdict is off by default since v3.2.0, so a default
+    // server sends no ruinAssessment at all. ruin-verdict-opt-in.test.ts
+    // covers the opt-in shape, prompt stripped under minimal.
+    expect(data.ruinAssessment).toBeUndefined();
   });
 
   it('a warning-bearing step keeps its warning in minimal mode', async () => {
