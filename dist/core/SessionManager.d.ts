@@ -133,6 +133,22 @@ export declare class SessionManager {
         order?: 'asc' | 'desc';
     }): Promise<SessionState[]>;
     deletePersistedSession(sessionId: string): Promise<void>;
+    /**
+     * Drop this process's copy of a session and the tracker state that rides
+     * with it, so the next step reads the store afresh. The stored record is
+     * left alone.
+     */
+    forgetCachedSession(sessionId: string): void;
+    /**
+     * Bring the cached copy in line with the store before a step uses it.
+     *
+     * The cache lives for a day, and another process sharing the store may have
+     * saved newer steps, or deleted the session, in that time. Only copies that
+     * came from or went to the store are checked: one that never did has no
+     * version to compare, and its first save is refused if the id is taken.
+     * Returns what it did, for tests and logs.
+     */
+    refreshIfStale(sessionId: string): Promise<'unchanged' | 'reloaded' | 'evicted' | 'unchecked'>;
     getPersistenceAdapter(): PersistenceAdapter | null;
     /**
      * Whether an adapter is configured, read only after initialisation has
