@@ -48,6 +48,28 @@ export class PersistenceError extends Error {
     }
 }
 /**
+ * `persistedVersion` of an in-memory copy whose save lost a race. Every later
+ * save from that copy is refused without touching the store: other steps may
+ * still hold the copy, and its content may already have been merged into the
+ * stored record by a resend, so a "first save" from it after a delete would
+ * bring deleted steps back. Found by TLC on SessionStoreImpl.tla.
+ */
+export const STALE_COPY = -1;
+/** The incarnation of a record written before incarnations existed. */
+export const LEGACY_INCARNATION = 0;
+/** A new session's incarnation: random, so two lives of one id never share it. */
+export function newIncarnation() {
+    return randomInt(1, 2 ** 40);
+}
+/**
+ * How long a deletion marker is kept. It only has to outlive every copy of
+ * the session that could still try a first save: steps in flight (seconds)
+ * and copies cached in server memory (SESSION_TTL, 24 hours by default).
+ * Seven days leaves room for a longer SESSION_TTL. Markers older than this
+ * are pruned when a session is deleted and by the retention sweep.
+ */
+export const DELETION_MARKER_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+/**
  * The version a save made at `expected` writes.
  *
  * A record that starts out (expected 0) gets a random version, not 1. With a

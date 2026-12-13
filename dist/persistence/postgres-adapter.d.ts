@@ -35,6 +35,11 @@ export declare class PostgresAdapter implements PersistenceAdapter {
     save(sessionId: string, state: SessionState, options?: SaveOptions): Promise<void>;
     getVersion(sessionId: string): Promise<number | null>;
     load(sessionId: string): Promise<SessionState | null>;
+    /**
+     * Run `fn` in a transaction holding the session's advisory lock. Rolls back
+     * if `fn` throws, and always returns the client.
+     */
+    private withSessionLock;
     delete(sessionId: string): Promise<boolean>;
     exists(sessionId: string): Promise<boolean>;
     list(options?: ListOptions): Promise<SessionMetadata[]>;

@@ -20,12 +20,20 @@ import type {
   StorageFormat,
 } from './types.js';
 import {
+  DELETION_MARKER_KEEP_MS,
+  LEGACY_INCARNATION,
   PersistenceError,
   PersistenceErrorCode,
   acceptsVersion,
   nextVersion,
   versionConflict,
 } from './types.js';
+
+/** A deleted life of a session id; see `SessionState.incarnation`. */
+interface DeletionMarker {
+  incarnation: number;
+  deletedAt: number;
+}
 import { ExportFactory } from '../export/index.js';
 import { ErrorFactory } from '../errors/enhanced-errors.js';
 
@@ -166,9 +174,20 @@ export class FilesystemAdapter implements PersistenceAdapter {
     }
     const sessionPath = this.getSessionPath(sessionId);
     return withFileLock(sessionPath, async () => {
-      const found = await this.readVersion(sessionPath);
+      const head = await this.readHead(sessionPath);
+      const found = head?.version ?? null;
       if (!acceptsVersion(expected, found)) {
         throw versionConflict(sessionId, expected, found);
+      }
+      // A first save into an empty slot is refused when this very life of the
+      // session was deleted: it is a step that was in flight at the delete.
+      // A session started again under the id has a new incarnation and passes.
+      if (head === null) {
+        const incarnation = state.incarnation ?? LEGACY_INCARNATION;
+        const markers = await this.readMarkers(sessionId);
+        if (markers.some(m => m.incarnation === incarnation)) {
+          throw versionConflict(sessionId, expected, null);
+        }
       }
       await this.writeSession(sessionId, {
         ...state,
@@ -184,6 +203,16 @@ export class FilesystemAdapter implements PersistenceAdapter {
 
   /** The record's version: null with no file, 0 for a file from before versioning. */
   private async readVersion(sessionPath: string): Promise<number | null> {
+    return (await this.readHead(sessionPath))?.version ?? null;
+  }
+
+  /**
+   * The record's version and incarnation, or null with no file. A file from
+   * before either field existed reads as version 0, `LEGACY_INCARNATION`.
+   */
+  private async readHead(
+    sessionPath: string
+  ): Promise<{ version: number; incarnation: number } | null> {
     let raw: string;
     try {
       raw = await fs.readFile(sessionPath, 'utf8');
@@ -196,9 +225,12 @@ export class FilesystemAdapter implements PersistenceAdapter {
       );
     }
     try {
-      const parsed = JSON.parse(raw) as { data?: { version?: unknown } };
-      const version = parsed.data?.version;
-      return typeof version === 'number' ? version : 0;
+      const parsed = JSON.parse(raw) as { data?: { version?: unknown; incarnation?: unknown } };
+      const { version, incarnation } = parsed.data ?? {};
+      return {
+        version: typeof version === 'number' ? version : 0,
+        incarnation: typeof incarnation === 'number' ? incarnation : LEGACY_INCARNATION,
+      };
     } catch (error) {
       throw new PersistenceError(
         `Session file is not valid JSON: ${path.basename(sessionPath)}`,
@@ -319,8 +351,90 @@ export class FilesystemAdapter implements PersistenceAdapter {
     this.ensureInitialized();
 
     // Under the same lock as a versioned save, so a delete cannot land between
-    // a save's version check and its rename and be undone by it.
-    return withFileLock(this.getSessionPath(sessionId), () => this.deleteFiles(sessionId));
+    // a save's version check and its rename and be undone by it. The marker
+    // is written under the same lock, so a first save either lands before the
+    // delete (and is deleted with it) or sees the marker.
+    const sessionPath = this.getSessionPath(sessionId);
+    return withFileLock(sessionPath, async () => {
+      const head = await this.readHead(sessionPath).catch(() => null);
+      const removed = await this.deleteFiles(sessionId);
+      if (head) {
+        const now = Date.now();
+        const kept = (await this.readMarkers(sessionId)).filter(
+          m => now - m.deletedAt < DELETION_MARKER_KEEP_MS && m.incarnation !== head.incarnation
+        );
+        await this.writeMarkers(sessionId, [
+          ...kept,
+          { incarnation: head.incarnation, deletedAt: now },
+        ]);
+      }
+      return removed;
+    });
+  }
+
+  /** Deletion markers for one id, oldest first; none when the file is missing or unreadable. */
+  private async readMarkers(sessionId: string): Promise<DeletionMarker[]> {
+    try {
+      const parsed = JSON.parse(await fs.readFile(this.getMarkerPath(sessionId), 'utf8')) as {
+        markers?: unknown;
+      };
+      if (!Array.isArray(parsed.markers)) return [];
+      return parsed.markers.filter(
+        (m): m is DeletionMarker =>
+          typeof (m as DeletionMarker)?.incarnation === 'number' &&
+          typeof (m as DeletionMarker)?.deletedAt === 'number'
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  /** Replace one id's markers; an empty list removes the file. */
+  private async writeMarkers(sessionId: string, markers: DeletionMarker[]): Promise<void> {
+    const markerPath = this.getMarkerPath(sessionId);
+    if (markers.length === 0) {
+      await fs.unlink(markerPath).catch(() => {});
+      return;
+    }
+    await fs.mkdir(path.dirname(markerPath), { recursive: true });
+    const tempPath = tempPathBeside(markerPath);
+    try {
+      await fs.writeFile(tempPath, JSON.stringify({ markers }), { encoding: 'utf8', mode: 0o600 });
+      await fs.rename(tempPath, markerPath);
+    } catch (error) {
+      await fs.unlink(tempPath).catch(() => {});
+      throw new PersistenceError(
+        `Failed to record the deletion of session ${sessionId}: ${String(error)}`,
+        PersistenceErrorCode.IO_ERROR,
+        error
+      );
+    }
+  }
+
+  /** Drop markers older than `DELETION_MARKER_KEEP_MS` across every id. */
+  private async pruneMarkers(): Promise<void> {
+    const dir = path.join(this.basePath, 'deleted');
+    let files: string[];
+    try {
+      files = await fs.readdir(dir);
+    } catch {
+      return;
+    }
+    const now = Date.now();
+    for (const file of files) {
+      if (!file.endsWith('.json') || file.startsWith('.')) continue;
+      const sessionId = file.slice(0, -'.json'.length);
+      try {
+        const sessionPath = this.getSessionPath(sessionId);
+        await withFileLock(sessionPath, async () => {
+          const markers = await this.readMarkers(sessionId);
+          const kept = markers.filter(m => now - m.deletedAt < DELETION_MARKER_KEEP_MS);
+          if (kept.length !== markers.length) await this.writeMarkers(sessionId, kept);
+        });
+      } catch {
+        // A name that is not a valid id, or a busy lock: try again next sweep.
+      }
+    }
   }
 
   private async deleteFiles(sessionId: string): Promise<boolean> {
@@ -470,8 +584,15 @@ export class FilesystemAdapter implements PersistenceAdapter {
     await Promise.all(promises);
   }
 
+  /**
+   * Remove sessions without leaving deletion markers. Its one caller is the
+   * retention sweep, which removes sessions nobody has touched for days;
+   * markers are for a delete a user asked for, where a step may be in flight.
+   */
   async deleteBatch(sessionIds: string[]): Promise<number> {
-    const results = await Promise.all(sessionIds.map(id => this.delete(id)));
+    const results = await Promise.all(
+      sessionIds.map(id => withFileLock(this.getSessionPath(id), () => this.deleteFiles(id)))
+    );
     return results.filter(Boolean).length;
   }
 
@@ -584,7 +705,10 @@ export class FilesystemAdapter implements PersistenceAdapter {
     try {
       files = await fs.readdir(plansDir);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return sessions;
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        await this.pruneMarkers();
+        return sessions;
+      }
       throw error;
     }
     for (const file of files) {
@@ -600,6 +724,7 @@ export class FilesystemAdapter implements PersistenceAdapter {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       }
     }
+    await this.pruneMarkers();
     return sessions + plans;
   }
 
@@ -720,6 +845,11 @@ export class FilesystemAdapter implements PersistenceAdapter {
       );
     }
     return resolvedPath;
+  }
+
+  private getMarkerPath(sessionId: string): string {
+    this.validateSessionId(sessionId);
+    return path.join(this.basePath, 'deleted', `${sessionId}.json`);
   }
 
   private getMetadataPath(sessionId: string): string {

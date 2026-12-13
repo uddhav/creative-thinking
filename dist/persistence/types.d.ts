@@ -178,6 +178,16 @@ export interface SessionState {
      * their first versioned write like any other.
      */
     version?: number;
+    /**
+     * Which life of this session id the record belongs to. A session gets a
+     * random incarnation when it is first saved and keeps it across saves; a
+     * session started again under a deleted id gets a new one. Deleting a
+     * session leaves a marker naming its incarnation, and a first save from
+     * that same incarnation is refused, so a step still in flight when the
+     * session was deleted cannot bring it back. Records written before this
+     * field existed lack it and count as `LEGACY_INCARNATION`.
+     */
+    incarnation?: number;
 }
 /**
  * Session metadata for listings (lightweight)
@@ -301,6 +311,26 @@ export interface SaveOptions {
      */
     newVersion?: number;
 }
+/**
+ * `persistedVersion` of an in-memory copy whose save lost a race. Every later
+ * save from that copy is refused without touching the store: other steps may
+ * still hold the copy, and its content may already have been merged into the
+ * stored record by a resend, so a "first save" from it after a delete would
+ * bring deleted steps back. Found by TLC on SessionStoreImpl.tla.
+ */
+export declare const STALE_COPY = -1;
+/** The incarnation of a record written before incarnations existed. */
+export declare const LEGACY_INCARNATION = 0;
+/** A new session's incarnation: random, so two lives of one id never share it. */
+export declare function newIncarnation(): number;
+/**
+ * How long a deletion marker is kept. It only has to outlive every copy of
+ * the session that could still try a first save: steps in flight (seconds)
+ * and copies cached in server memory (SESSION_TTL, 24 hours by default).
+ * Seven days leaves room for a longer SESSION_TTL. Markers older than this
+ * are pruned when a session is deleted and by the retention sweep.
+ */
+export declare const DELETION_MARKER_KEEP_MS: number;
 /**
  * The version a save made at `expected` writes.
  *

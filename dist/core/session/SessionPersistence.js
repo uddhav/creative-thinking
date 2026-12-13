@@ -2,7 +2,7 @@
  * SessionPersistence - Handles session persistence operations
  * Extracted from SessionManager to improve maintainability
  */
-import { historyInput, isVersionConflict, nextVersion, } from '../../persistence/types.js';
+import { historyInput, isVersionConflict, nextVersion, newIncarnation, LEGACY_INCARNATION, STALE_COPY, PersistenceError as StorePersistenceError, PersistenceErrorCode, } from '../../persistence/types.js';
 import { createAdapter, getDefaultConfig } from '../../persistence/factory.js';
 import { PersistenceError, ErrorCode } from '../../errors/types.js';
 export class SessionPersistence {
@@ -83,7 +83,14 @@ export class SessionPersistence {
         if (!this.persistenceAdapter) {
             throw new PersistenceError(ErrorCode.PERSISTENCE_NOT_AVAILABLE, 'Persistence adapter is not available');
         }
+        if (session.persistedVersion === STALE_COPY) {
+            throw new StorePersistenceError(`Session ${sessionId}: this copy lost a race with another save and was dropped`, PersistenceErrorCode.CONFLICT, { sessionId, expectedVersion: STALE_COPY, storedVersion: null });
+        }
         try {
+            // Fixed at the first save, before the write, so every save from this
+            // copy names the same life of the session, including one that started
+            // while an earlier save was still in flight.
+            session.incarnation ??= newIncarnation();
             const sessionState = this.convertToSessionState(sessionId, session, reflexivity);
             // Conditional on the version this copy was read at, so a copy that
             // another process has moved past, or deleted, cannot overwrite it.
@@ -95,7 +102,12 @@ export class SessionPersistence {
         catch (error) {
             // A conflict passes through as the store's own error, so the caller can
             // tell "someone else wrote first" from "the write failed".
-            if (error instanceof PersistenceError || isVersionConflict(error)) {
+            if (isVersionConflict(error)) {
+                // Steps still running may hold this same copy; none may save from it.
+                session.persistedVersion = STALE_COPY;
+                throw error;
+            }
+            if (error instanceof PersistenceError) {
                 throw error;
             }
             throw new PersistenceError(ErrorCode.PERSISTENCE_ERROR, `Failed to save session ${sessionId}`, 'saveSession', { originalError: error });
@@ -253,6 +265,7 @@ export class SessionPersistence {
             tags: session.tags,
             name: session.name,
             pathMemory: session.pathMemory,
+            incarnation: session.incarnation,
             // Each entry once, flat. It used to be written twice, as `input` and
             // `output`, byte-identical, doubling the largest section of every
             // session file (#415); the reader accepts both shapes.
@@ -280,6 +293,7 @@ export class SessionPersistence {
             name: sessionState.name,
             pathMemory: sessionState.pathMemory,
             persistedVersion: sessionState.version ?? 0,
+            incarnation: sessionState.incarnation ?? LEGACY_INCARNATION,
             // Convert history back to ThinkingOperationData format
             history: sessionState.history.map(entry => ({
                 ...historyInput(entry),

@@ -111,6 +111,11 @@ function postgresStore(url: string): Store {
       await db()
         .query('DELETE FROM creative_sessions WHERE problem = $1', [PROBLEM])
         .catch(() => undefined);
+      await db()
+        .query(
+          `DELETE FROM creative_session_deletions WHERE deleted_at > NOW() - INTERVAL '1 hour'`
+        )
+        .catch(() => undefined);
       await db().end();
       pool = null;
     },
@@ -314,6 +319,92 @@ describe.each(stores)('session store shared by two servers ($name)', store => {
       const stored = await storedOutputs(id);
       expect(stored, 'the deleted history came back').not.toContain(marker('aba', 1));
       expect(stored, 'the new session lost an acknowledged step').toContain(marker('aba-new', 1));
+    } finally {
+      a.destroy();
+      b.destroy();
+    }
+  }, 60_000);
+
+  it('stays deleted when a save that started before the delete lands after it', async () => {
+    // The case TLC still found with versions alone (SessionStoreImpl.tla,
+    // two steps in flight with delete): a brand-new session has two saves in
+    // flight on one server, which happens when its steps use two techniques,
+    // because the step lock is per technique. The second save was made before
+    // the first returned, so it expects "no record yet". The first lands, the
+    // session is deleted, and the second found no record and wrote the
+    // deleted history back. The deletion marker names the session's
+    // incarnation, so that second save is refused.
+    const a = new LateralThinkingServer();
+    const b = new LateralThinkingServer();
+    try {
+      const plan = await makePlan(a);
+      const id = await step(a, plan, 1, 'inflight');
+      const manager = a.getSessionManager();
+      const session = manager.getSession(id);
+      if (!session) throw new Error('premise: A holds the session');
+      // The second save as it was made: same session, no stored version yet.
+      const late = { ...session, persistedVersion: undefined };
+
+      await b.processLateralThinking({
+        sessionOperation: 'delete',
+        deleteOptions: { sessionId: id, confirm: true },
+      });
+      expect(await store.read(id), 'premise: delete removed the stored record').toBeUndefined();
+
+      const persistence = (
+        manager as unknown as {
+          sessionPersistence: { saveSession(id: string, s: unknown): Promise<void> };
+        }
+      ).sessionPersistence;
+      const refused = await persistence.saveSession(id, late).catch((e: unknown) => e);
+      expect((refused as { code?: string })?.code, 'the late save was not refused').toBe(
+        'CONFLICT'
+      );
+      expect(await store.read(id), 'the deleted session came back').toBeUndefined();
+
+      // Starting again under the same id is a new life of the session, and works.
+      await step(b, plan, 1, 'inflight-new', id);
+      const stored = await storedOutputs(id);
+      expect(stored).toContain(marker('inflight-new', 1));
+      expect(stored).not.toContain(marker('inflight', 1));
+    } finally {
+      a.destroy();
+      b.destroy();
+    }
+  }, 60_000);
+
+  it('never saves again from a copy that lost a race, even after a delete', async () => {
+    // TLC found this with the deletion marker alone (SessionStoreImpl.tla,
+    // Markers on, Poison off): B starts the session as a new life, its save
+    // loses to A's and the step is resent into A's life, but another step
+    // still holds B's copy. After a delete that copy's "first save" found no
+    // record and no marker for its own life, and wrote the resent step back.
+    // A copy whose save lost a race is now dead to every later save.
+    const a = new LateralThinkingServer();
+    const b = new LateralThinkingServer();
+    try {
+      const plan = await makePlan(a);
+      const id = await step(a, plan, 1, 'dead');
+      const held = a.getSessionManager().getSession(id);
+      if (!held) throw new Error('premise: A holds the session');
+      // B's own new life of the same id, made before it saw A's record.
+      const copy = { ...held, persistedVersion: undefined, incarnation: 424242 };
+      const persistence = (
+        b.getSessionManager() as unknown as {
+          sessionPersistence: { saveSession(id: string, s: unknown): Promise<void> };
+        }
+      ).sessionPersistence;
+
+      const lost = await persistence.saveSession(id, copy).catch((e: unknown) => e);
+      expect((lost as { code?: string })?.code, 'premise: B lost the race').toBe('CONFLICT');
+
+      await a.processLateralThinking({
+        sessionOperation: 'delete',
+        deleteOptions: { sessionId: id, confirm: true },
+      });
+      const again = await persistence.saveSession(id, copy).catch((e: unknown) => e);
+      expect((again as { code?: string })?.code, 'the dead copy saved').toBe('CONFLICT');
+      expect(await store.read(id), 'the deleted session came back').toBeUndefined();
     } finally {
       a.destroy();
       b.destroy();

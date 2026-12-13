@@ -103,7 +103,8 @@ describe('filesystem versioned saves', () => {
   it('leaves no lock file behind and lists no lock file as a session', async () => {
     await adapter.save('fs-v', state(['one']), { expectedVersion: 0 });
     await adapter.delete('fs-v');
-    await adapter.save('fs-v', state(['one']), { expectedVersion: 0 });
+    // Started again under the id: a new life of the session, a new incarnation.
+    await adapter.save('fs-v', { ...state(['one']), incarnation: 42 }, { expectedVersion: 0 });
     expect(readdirSync(path.join(dir, 'sessions')).filter(f => f.endsWith('.lock'))).toEqual([]);
     expect((await adapter.list()).map(m => m.id)).toEqual(['fs-v']);
   });
@@ -116,5 +117,66 @@ describe('filesystem versioned saves', () => {
 
     await adapter.save('fs-v', state(['one']), { expectedVersion: 0, newVersion: 5 });
     expect(await adapter.getVersion('fs-v')).toBe(5);
+  });
+
+  describe('deletion markers', () => {
+    const life = (incarnation: number, outputs: string[]) => ({ ...state(outputs), incarnation });
+
+    it('refuses a first save from the life that was deleted', async () => {
+      await adapter.save('fs-v', life(7, ['one']), { expectedVersion: 0 });
+      await adapter.delete('fs-v');
+
+      const error = (await adapter
+        .save('fs-v', life(7, ['one', 'two']), { expectedVersion: 0 })
+        .catch((e: unknown) => e)) as PersistenceError;
+
+      expect(error.code).toBe(PersistenceErrorCode.CONFLICT);
+      expect(error.details).toMatchObject({ storedVersion: null });
+      expect(await adapter.load('fs-v')).toBeNull();
+    });
+
+    it('lets a new life of the id start, and keeps the old marker', async () => {
+      await adapter.save('fs-v', life(7, ['one']), { expectedVersion: 0 });
+      await adapter.delete('fs-v');
+      await adapter.save('fs-v', life(8, ['fresh']), { expectedVersion: 0 });
+
+      expect((await adapter.load('fs-v'))?.history.map(h => h.output)).toEqual(['fresh']);
+      const markers = JSON.parse(readFileSync(path.join(dir, 'deleted', 'fs-v.json'), 'utf8'));
+      expect(markers.markers.map((m: { incarnation: number }) => m.incarnation)).toEqual([7]);
+    });
+
+    it('marks a record from before incarnations as the legacy life', async () => {
+      writeFileSync(
+        path.join(dir, 'sessions', 'fs-v.json'),
+        JSON.stringify({ version: '1.0.0', format: 'json', data: state(['old']) })
+      );
+      await adapter.delete('fs-v');
+
+      const refused = await adapter
+        .save('fs-v', state(['old', 'late']), { expectedVersion: 0 })
+        .catch((e: unknown) => e);
+      expect((refused as PersistenceError).code).toBe(PersistenceErrorCode.CONFLICT);
+    });
+
+    it('leaves no marker for a delete of nothing, or for the retention sweep', async () => {
+      await adapter.delete('fs-v');
+      await adapter.save('fs-v', life(7, ['one']), { expectedVersion: 0 });
+      await adapter.deleteBatch(['fs-v']);
+
+      expect(readdirSync(dir)).not.toContain('deleted');
+      await adapter.save('fs-v', life(7, ['one']), { expectedVersion: 0 });
+    });
+
+    it('prunes markers older than the keep window on the retention sweep', async () => {
+      await adapter.save('fs-v', life(7, ['one']), { expectedVersion: 0 });
+      await adapter.delete('fs-v');
+      const markerPath = path.join(dir, 'deleted', 'fs-v.json');
+      const old = Date.now() - 8 * 24 * 60 * 60 * 1000;
+      writeFileSync(markerPath, JSON.stringify({ markers: [{ incarnation: 7, deletedAt: old }] }));
+
+      await adapter.cleanup(new Date(0));
+
+      expect(readdirSync(path.join(dir, 'deleted'))).toEqual([]);
+    });
   });
 });
