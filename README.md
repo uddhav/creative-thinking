@@ -131,6 +131,9 @@ How it behaves:
   Thinking plans and sessions are keyed by their own ids, so they survive only if persistence is on.
 - **One instance, or postgres.** The filesystem adapter is local to one machine. Run one instance
   with a volume, or use `PERSISTENCE_TYPE=postgres` to scale out.
+- **Shared stores are safe since 3.2.0.** Every save is checked against the version it read, so two
+  instances on one store never overwrite each other's steps, and a deleted session stays deleted.
+  A step that loses a race returns `autoSaveStatus: "conflict"`; the client resends it and it lands.
 - **Loopback is guarded.** Bound to `127.0.0.1` or `localhost`, the server refuses requests whose
   `Host` header is not a loopback name. This blocks DNS rebinding from a web page.
 - **Protect a public URL.** On a public bind with no token, anyone who finds the URL can call the
@@ -1507,6 +1510,11 @@ execute_thinking_step input. This ensures progress is preserved even if the sess
 The `socketes` CLI defaults this to `true` on every `execute` call. MCP clients do not send it, so a
 hosted server should set `PERSISTENCE_AUTO_SAVE=true`, which makes `true` the default for calls that
 omit it. The Docker image sets it.
+
+A response carries `autoSaveStatus` only when the save did not go through: `disabled` (no
+persistence configured), `failed`, or, since 3.2.0, `conflict`, when another server saved or deleted
+the same session first. On `conflict` nothing was stored; resend the same step with the same
+`sessionId` and it is saved against the current record.
 
 ## Session Management
 
