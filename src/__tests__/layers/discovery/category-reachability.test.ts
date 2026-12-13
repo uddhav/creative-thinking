@@ -117,7 +117,7 @@ describe('Discovery category reachability', () => {
     computational: { anchor: 'neuro_computational', minCount: 3 },
     creative: { anchor: 'po', minCount: 5 },
     cultural: { anchor: 'cultural_integration', minCount: 3 },
-    decision: { anchor: 'criteria_based_analysis', minCount: 5 },
+    decision: { anchor: 'steelman_red_team', minCount: 5 },
     fundamental: { anchor: 'first_principles', minCount: 3 },
     general: { anchor: 'six_hats', minCount: 1 },
     implementation: { anchor: 'disney_method', minCount: 2 },

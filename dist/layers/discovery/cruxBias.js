@@ -24,15 +24,15 @@ export const CRUX_BIAS = {
     },
     // Options exist but cannot be compared.
     evaluation: {
-        criteria_based_analysis: TECHNIQUE_FIT.PRIMARY,
-        latticework: TECHNIQUE_FIT.STRONG,
-        quantum_superposition: TECHNIQUE_FIT.SOLID,
+        competing_hypotheses: TECHNIQUE_FIT.PRIMARY,
+        steelman_red_team: TECHNIQUE_FIT.STRONG,
+        cognitive_bias_audit: TECHNIQUE_FIT.SOLID,
     },
     // Unknown failure modes dominate.
     risk: {
-        anecdotal_signal: TECHNIQUE_FIT.PRIMARY,
-        steelman_red_team: TECHNIQUE_FIT.STRONG,
-        six_hats: TECHNIQUE_FIT.SOLID,
+        steelman_red_team: TECHNIQUE_FIT.PRIMARY,
+        six_hats: TECHNIQUE_FIT.STRONG,
+        anecdotal_signal: TECHNIQUE_FIT.SOLID,
     },
     // Sequencing or irreversibility constrains everything.
     path: {

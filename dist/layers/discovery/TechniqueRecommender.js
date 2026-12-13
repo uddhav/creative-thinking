@@ -436,9 +436,9 @@ export class TechniqueRecommender {
                     effectiveness: TECHNIQUE_FIT.PRIMARY,
                 });
                 recommendations.push({
-                    technique: 'criteria_based_analysis',
-                    reasoning: 'Structured assessment with confidence scoring',
-                    effectiveness: TECHNIQUE_FIT.STRONG,
+                    technique: 'steelman_red_team',
+                    reasoning: 'Build the strongest case against the leading option before committing',
+                    effectiveness: TECHNIQUE_FIT.PRIMARY,
                 });
                 recommendations.push({
                     technique: 'six_hats',
