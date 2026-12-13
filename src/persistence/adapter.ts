@@ -3,6 +3,7 @@
  */
 
 import type {
+  SaveOptions,
   SessionState,
   SessionMetadata,
   ListOptions,
@@ -28,9 +29,18 @@ export interface PersistenceAdapter {
    * Save a session state
    * @param sessionId - Unique session identifier
    * @param state - Session state to save
-   * @throws PersistenceError if save fails
+   * @param options - `expectedVersion` makes the save conditional; see SaveOptions
+   * @throws PersistenceError if save fails, with code CONFLICT when the
+   *   stored version is not the one the caller read
    */
-  save(sessionId: string, state: SessionState): Promise<void>;
+  save(sessionId: string, state: SessionState, options?: SaveOptions): Promise<void>;
+
+  /**
+   * The stored version of a session: null when there is no record, 0 for a
+   * record written before versioning. Optional so that adapters without
+   * versioning still satisfy the interface; callers skip the check then.
+   */
+  getVersion?(sessionId: string): Promise<number | null>;
 
   /**
    * Load a session state

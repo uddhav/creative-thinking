@@ -19,7 +19,7 @@ import type { HybridComplexityAnalyzer } from '../complexity/analyzer.js';
 import type { ErgodicityManager } from '../ergodicity/index.js';
 // Most ergodicity imports are now handled by orchestrators
 import type { ScamperHandler } from '../techniques/ScamperHandler.js';
-import { ErrorCode, PersistenceError, ValidationError } from '../errors/types.js';
+import { ErrorCode, ValidationError } from '../errors/types.js';
 import {
   monitorCriticalSectionAsync,
   addPerformanceSummary,
@@ -41,6 +41,7 @@ import { CompletionGatekeeper } from './execution/CompletionGatekeeper.js';
 import { evaluateAdvisoryGates } from './execution/advisoryGates.js';
 import { refuseIfStrict } from './execution/strictStepOrder.js';
 import { attachSteeringFields } from './execution/attachSteeringFields.js';
+import { autoSaveFailureFields } from './execution/autoSaveFailure.js';
 
 /**
  * Cells of a nine_windows matrix the caller marked irreversible, as declared
@@ -295,6 +296,19 @@ export async function executeThinkingStep(
     // why `socketes` resumes and the MCP server does not. Doing it here covers
     // both, and leaves the CLI's own attempt harmless: it returns early when
     // the session is already in memory.
+    //
+    // A copy that IS in memory may be stale: another process sharing the store
+    // can have saved newer steps, or deleted the session, since this one read
+    // it. Check the stored version first; a stale copy is dropped and the load
+    // below reads the current one. A failed check leaves the copy as it is,
+    // and the versioned save refuses it if it really was stale.
+    if (input.sessionId) {
+      try {
+        await sessionManager.refreshIfStale(input.sessionId);
+      } catch (error) {
+        console.error(`[execution] Could not check stored version of ${input.sessionId}:`, error);
+      }
+    }
     if (input.sessionId && !sessionManager.getSession(input.sessionId)) {
       try {
         await sessionManager.loadSessionFromPersistence(input.sessionId);
@@ -781,17 +795,7 @@ export async function executeThinkingStep(
             // it was also not saved, and loses it on exit anyway.
             attachSteeringFields(
               completionCheck.response,
-              error instanceof PersistenceError &&
-                error.code === ErrorCode.PERSISTENCE_NOT_AVAILABLE
-                ? {
-                    autoSaveStatus: 'disabled',
-                    autoSaveMessage:
-                      'Persistence is not configured. Session data is stored in memory only.',
-                  }
-                : {
-                    autoSaveStatus: 'failed',
-                    autoSaveError: error instanceof Error ? error.message : 'Auto-save failed',
-                  }
+              autoSaveFailureFields(error, sessionManager, sessionId)
             );
           }
         }
@@ -846,19 +850,7 @@ export async function executeThinkingStep(
         } catch (error) {
           // Auto-save status rides the same past-the-verbosity-filter attach
           // point as advisory findings — one mechanism, named once.
-          attachSteeringFields(
-            response,
-            error instanceof PersistenceError && error.code === ErrorCode.PERSISTENCE_NOT_AVAILABLE
-              ? {
-                  autoSaveStatus: 'disabled',
-                  autoSaveMessage:
-                    'Persistence is not configured. Session data is stored in memory only.',
-                }
-              : {
-                  autoSaveStatus: 'failed',
-                  autoSaveError: error instanceof Error ? error.message : 'Auto-save failed',
-                }
-          );
+          attachSteeringFields(response, autoSaveFailureFields(error, sessionManager, sessionId));
         }
       }
 

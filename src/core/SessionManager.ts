@@ -456,6 +456,42 @@ export class SessionManager {
 
   public async deletePersistedSession(sessionId: string): Promise<void> {
     await this.sessionPersistence.deletePersistedSession(sessionId);
+    // The cached copy goes too. Left behind, the next step on this id carried
+    // the deleted history forward and saved it back: a delete that undid itself.
+    this.forgetCachedSession(sessionId);
+  }
+
+  /**
+   * Drop this process's copy of a session and the tracker state that rides
+   * with it, so the next step reads the store afresh. The stored record is
+   * left alone.
+   */
+  public forgetCachedSession(sessionId: string): void {
+    this.deleteSession(sessionId);
+    this.reflexivityTracker.clearSession(sessionId);
+  }
+
+  /**
+   * Bring the cached copy in line with the store before a step uses it.
+   *
+   * The cache lives for a day, and another process sharing the store may have
+   * saved newer steps, or deleted the session, in that time. Only copies that
+   * came from or went to the store are checked: one that never did has no
+   * version to compare, and its first save is refused if the id is taken.
+   * Returns what it did, for tests and logs.
+   */
+  public async refreshIfStale(
+    sessionId: string
+  ): Promise<'unchanged' | 'reloaded' | 'evicted' | 'unchecked'> {
+    const cached = this.sessions.get(sessionId);
+    if (!cached || cached.persistedVersion === undefined) return 'unchecked';
+    const stored = await this.sessionPersistence.getStoredVersion(sessionId);
+    if (stored === undefined) return 'unchecked';
+    if (stored === cached.persistedVersion) return 'unchanged';
+    this.forgetCachedSession(sessionId);
+    if (stored === null) return 'evicted';
+    await this.loadSessionFromPersistence(sessionId);
+    return 'reloaded';
   }
 
   public getPersistenceAdapter(): PersistenceAdapter | null {
