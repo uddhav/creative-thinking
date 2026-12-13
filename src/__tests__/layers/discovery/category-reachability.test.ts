@@ -13,6 +13,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TechniqueRecommender } from '../../../layers/discovery/TechniqueRecommender.js';
 import { ProblemAnalyzer } from '../../../layers/discovery/ProblemAnalyzer.js';
 import { TechniqueRegistry } from '../../../techniques/TechniqueRegistry.js';
+import { isFeatured } from '../../../techniques/featured.js';
 
 /**
  * Every category ProblemAnalyzer.categorizeProblem can return. If you add a
@@ -96,42 +97,44 @@ describe('Discovery category reachability', () => {
   });
 
   /**
-   * The anchor each category exists to reach, and how many recommendations
-   * survive truncation there today.
+   * The featured anchor each category reaches, and the floor every category
+   * keeps.
    *
-   * `length > 0` above cannot see an arm hollow out. Drop two of a group's three
-   * techniques and the last one still returns a recommendation, so that check
-   * stays green while the category quietly stops recommending anything on point
-   * — which is exactly how a technique removal degrades discovery without
-   * failing a test. These are floors, not exact counts: adding to an arm is
-   * fine, losing its anchor or falling below the floor is the regression.
+   * Since v3.2.0 discovery recommends from the 10 featured techniques only
+   * (src/techniques/featured.ts). A category's own arm may name unlisted
+   * techniques; those leave the candidate set, and a thin set is topped up
+   * from FILL_ORDER to the tier minimum (3 at medium). So every category
+   * keeps a floor of 3, and only a category whose arm names a featured
+   * technique has an anchor. `null` marks a category whose arm is all
+   * unlisted: it runs on the fill, and the floor is its guard.
    *
-   * A wildcard slot fires at random, so it can only add to these numbers.
+   * `length > 0` above cannot see an arm hollow out, which is why the floor
+   * and the anchor are checked on every draw.
    */
-  const CATEGORY_ANCHORS: Record<string, { anchor: string; minCount: number }> = {
+  const CATEGORY_ANCHORS: Record<string, { anchor: string | null; minCount: number }> = {
     adversarial: { anchor: 'steelman_red_team', minCount: 3 },
-    behavioral: { anchor: 'perception_optimization', minCount: 5 },
-    biological: { anchor: 'biomimetic_path', minCount: 3 },
-    cognitive: { anchor: 'cognitive_bias_audit', minCount: 4 },
-    communication: { anchor: 'context_reframing', minCount: 5 },
-    computational: { anchor: 'neuro_computational', minCount: 3 },
-    creative: { anchor: 'po', minCount: 5 },
-    cultural: { anchor: 'cultural_integration', minCount: 3 },
-    decision: { anchor: 'steelman_red_team', minCount: 5 },
-    fundamental: { anchor: 'first_principles', minCount: 3 },
-    general: { anchor: 'six_hats', minCount: 1 },
-    implementation: { anchor: 'disney_method', minCount: 2 },
-    learning: { anchor: 'meta_learning', minCount: 3 },
-    organizational: { anchor: 'cultural_integration', minCount: 4 },
-    paradoxical: { anchor: 'paradoxical_problem', minCount: 3 },
-    process: { anchor: 'scamper', minCount: 5 },
+    behavioral: { anchor: 'cognitive_bias_audit', minCount: 3 },
+    biological: { anchor: null, minCount: 3 },
+    cognitive: { anchor: 'cognitive_bias_audit', minCount: 3 },
+    communication: { anchor: null, minCount: 3 },
+    computational: { anchor: 'quantum_superposition', minCount: 3 },
+    creative: { anchor: 'po', minCount: 3 },
+    cultural: { anchor: null, minCount: 3 },
+    decision: { anchor: 'steelman_red_team', minCount: 4 },
+    fundamental: { anchor: 'triz', minCount: 3 },
+    general: { anchor: 'six_hats', minCount: 3 },
+    implementation: { anchor: null, minCount: 3 },
+    learning: { anchor: null, minCount: 3 },
+    organizational: { anchor: null, minCount: 3 },
+    paradoxical: { anchor: 'quantum_superposition', minCount: 3 },
+    process: { anchor: 'scamper', minCount: 3 },
     retention: { anchor: 'keeper_test', minCount: 3 },
-    strategic: { anchor: 'reverse_benchmarking', minCount: 5 },
-    systems: { anchor: 'nine_windows', minCount: 5 },
-    technical: { anchor: 'quantum_superposition', minCount: 5 },
-    temporal: { anchor: 'temporal_creativity', minCount: 3 },
-    'user-centered': { anchor: 'design_thinking', minCount: 2 },
-    validation: { anchor: 'criteria_based_analysis', minCount: 3 },
+    strategic: { anchor: 'six_hats', minCount: 3 },
+    systems: { anchor: 'triz', minCount: 3 },
+    technical: { anchor: 'quantum_superposition', minCount: 3 },
+    temporal: { anchor: 'scamper', minCount: 3 },
+    'user-centered': { anchor: 'six_hats', minCount: 3 },
+    validation: { anchor: 'competing_hypotheses', minCount: 3 },
   };
 
   it('covers every producible category with an anchor expectation', () => {
@@ -142,8 +145,8 @@ describe('Discovery category reachability', () => {
 
   describe('each category keeps its anchor technique and does not hollow out', () => {
     for (const [category, { anchor, minCount }] of Object.entries(CATEGORY_ANCHORS)) {
-      it(`"${category}" still recommends ${anchor}`, () => {
-        // Several draws, because one recommendation slot is a random wildcard.
+      it(`"${category}" ${anchor ? `still recommends ${anchor}` : 'runs on the featured fill'}`, () => {
+        // Several draws, because one recommendation slot is a wildcard.
         // The anchor is a top-tier entry and must survive every draw.
         for (let draw = 0; draw < 10; draw++) {
           const recommendations = recommender.recommendTechniques(
@@ -155,10 +158,19 @@ describe('Discovery category reachability', () => {
           );
           const techniques = recommendations.map(r => r.technique);
 
-          expect(
-            techniques,
-            `category "${category}" lost its anchor "${anchor}" — its case group was emptied or outranked`
-          ).toContain(anchor);
+          if (anchor) {
+            expect(
+              techniques,
+              `category "${category}" lost its anchor "${anchor}" — its case group was emptied or outranked`
+            ).toContain(anchor);
+          }
+
+          for (const technique of techniques) {
+            expect(
+              isFeatured(technique),
+              `category "${category}" recommended unlisted "${technique}"`
+            ).toBe(true);
+          }
 
           expect(
             techniques.length,

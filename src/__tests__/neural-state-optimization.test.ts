@@ -3,6 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import { isFeatured } from '../techniques/featured.js';
 import { LateralThinkingServer } from '../index.js';
 import { NeuralStateHandler } from '../techniques/NeuralStateHandler.js';
 import type {
@@ -150,7 +151,7 @@ describe('Neural State Optimization', () => {
       expect(topRec?.effectiveness).toBeGreaterThan(0.7);
     });
 
-    it('should recommend Neural State for productivity enhancement', () => {
+    it('discovery no longer lists Neural State for productivity enhancement', () => {
       const input: DiscoverTechniquesInput = {
         problem: 'Enhance productivity and mental state management',
       };
@@ -159,20 +160,17 @@ describe('Neural State Optimization', () => {
       expect(result.isError).toBeFalsy();
       const response = JSON.parse(result.content[0]?.text || '{}') as DiscoveryResponse;
 
-      // Test behavior: Productivity problems can be categorized as cognitive, process, or general
-      const validCategories = ['cognitive', 'process', 'general', 'implementation'];
-      expect(validCategories).toContain(response.problemCategory);
+      // Unlisted since v3.2.0 (src/techniques/featured.ts): discovery recommends
 
-      // Should recommend techniques suitable for productivity
-      const productivityTechniques = ['neural_state', 'temporal_work', 'process', 'triz'];
-      const hasProductivityRecommendation = response.recommendations.some(
-        r =>
-          productivityTechniques.includes(r.technique) ||
-          r.reasoning.toLowerCase().includes('productivity') ||
-          r.reasoning.toLowerCase().includes('mental') ||
-          r.reasoning.toLowerCase().includes('state')
-      );
-      expect(hasProductivityRecommendation).toBeTruthy();
+      // featured techniques only, and neural_state stays callable by name (see the
+
+      // planning tests in this file).
+
+      const recommended = response.recommendations.map(r => r.technique as LateralTechnique);
+
+      expect(recommended).not.toContain('neural_state');
+
+      expect(recommended.every(isFeatured)).toBe(true);
     });
   });
 

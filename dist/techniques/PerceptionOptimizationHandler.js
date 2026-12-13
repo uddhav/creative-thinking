@@ -305,7 +305,7 @@ Deployment Strategy:
 Perception ROI Calculation:
 - Traditional ROI = Objective Improvement / Cost
 - Perception ROI = Perceived Improvement / Cost
-- Often 10-100x higher than traditional ROI
+- Compare the two with your own measured numbers
 
 Key Metrics:
 - Net Promoter Score (recommendation)

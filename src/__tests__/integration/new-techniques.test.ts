@@ -3,6 +3,8 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import { isFeatured } from '../../techniques/featured.js';
+import type { LateralTechnique } from '../../types/index.js';
 import { LateralThinkingServer } from '../../index.js';
 import type {
   DiscoverTechniquesInput,
@@ -199,7 +201,7 @@ describe('Disney Method and Nine Windows Integration', () => {
   });
 
   describe('Nine Windows', () => {
-    it('should recommend Nine Windows for systemic problems', () => {
+    it('discovery no longer lists Nine Windows for systemic problems', () => {
       const input: DiscoverTechniquesInput = {
         problem: 'Understand the evolution and future of our supply chain',
         context: "Need to analyze how our logistics system developed and where it's heading",
@@ -209,21 +211,17 @@ describe('Disney Method and Nine Windows Integration', () => {
       const response = server.discoverTechniques(input);
       const output = parseResponse<DiscoveryResponse>(response);
 
-      // Test behavior: System evolution problems should get systemic/analytical techniques
-      const systemicTechniques = [
-        'nine_windows',
-        'systems',
-        'first_principles',
-        'temporal_creativity',
-      ];
-      const hasSystemicRecommendation = output.recommendations.some(
-        r =>
-          systemicTechniques.includes(r.technique) ||
-          r.reasoning.toLowerCase().includes('system') ||
-          r.reasoning.toLowerCase().includes('evolution') ||
-          r.reasoning.toLowerCase().includes('analytical')
-      );
-      expect(hasSystemicRecommendation).toBeTruthy();
+      // Unlisted since v3.2.0 (src/techniques/featured.ts): discovery recommends
+
+      // featured techniques only, and nine_windows stays callable by name (see the
+
+      // planning tests in this file).
+
+      const recommended = output.recommendations.map(r => r.technique as LateralTechnique);
+
+      expect(recommended).not.toContain('nine_windows');
+
+      expect(recommended.every(isFeatured)).toBe(true);
     });
 
     it('should create a plan with Nine Windows', async () => {

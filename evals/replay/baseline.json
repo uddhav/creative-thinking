@@ -6,13 +6,13 @@
       "calls": 6,
       "errors": 0,
       "errorsByCode": {},
-      "normalizedBytes": 16895,
+      "normalizedBytes": 16846,
       "advisoryFindings": 0,
       "assignedStimuli": 1,
       "discoveries": [
         {
           "topPick": "keeper_test",
-          "techniques": ["keeper_test", "nine_windows", "cognitive_bias_audit", "anecdotal_signal"],
+          "techniques": ["keeper_test", "cognitive_bias_audit"],
           "hasEvidenceBreadth": true,
           "hasScoreBreakdown": true,
           "hasScoreProvenance": true
@@ -24,13 +24,13 @@
       "calls": 5,
       "errors": 0,
       "errorsByCode": {},
-      "normalizedBytes": 16478,
+      "normalizedBytes": 15942,
       "advisoryFindings": 0,
       "assignedStimuli": 1,
       "discoveries": [
         {
           "topPick": "six_hats",
-          "techniques": ["six_hats"],
+          "techniques": ["six_hats", "scamper"],
           "hasEvidenceBreadth": true,
           "hasScoreBreakdown": true,
           "hasScoreProvenance": true
@@ -44,13 +44,13 @@
       "errorsByCode": {
         "uncoded": 2
       },
-      "normalizedBytes": 5147,
+      "normalizedBytes": 4879,
       "advisoryFindings": 0,
       "assignedStimuli": 0,
       "discoveries": [
         {
           "topPick": "keeper_test",
-          "techniques": ["keeper_test", "nine_windows", "cognitive_bias_audit", "anecdotal_signal"],
+          "techniques": ["keeper_test", "cognitive_bias_audit"],
           "hasEvidenceBreadth": true,
           "hasScoreBreakdown": true,
           "hasScoreProvenance": true
@@ -62,13 +62,13 @@
       "calls": 9,
       "errors": 0,
       "errorsByCode": {},
-      "normalizedBytes": 36405,
-      "advisoryFindings": 1,
+      "normalizedBytes": 35482,
+      "advisoryFindings": 3,
       "assignedStimuli": 0,
       "discoveries": [
         {
           "topPick": "six_hats",
-          "techniques": ["six_hats", "quantum_superposition", "first_principles"],
+          "techniques": ["six_hats", "quantum_superposition", "triz"],
           "hasEvidenceBreadth": true,
           "hasScoreBreakdown": true,
           "hasScoreProvenance": true
@@ -80,7 +80,7 @@
     "fixtureCount": 4,
     "totalCalls": 23,
     "totalErrors": 2,
-    "totalAdvisoryFindings": 1,
+    "totalAdvisoryFindings": 3,
     "totalAssignedStimuli": 2
   }
 }

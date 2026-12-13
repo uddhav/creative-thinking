@@ -1,8 +1,13 @@
 /**
  * Criteria-Based Analysis technique handler
  *
- * A 5-step technique for evaluating authenticity and validity
- * based on established criteria from deception detection research
+ * A 5-step technique for checking a claim, document or proposal against its
+ * evidence: named sources, independent corroboration, missing records and
+ * alternate explanations.
+ *
+ * It does not score a person's credibility from wording or style. Cue-based
+ * credibility scoring has weak support outside controlled testimony studies,
+ * and a false accusation costs more than a request for corroboration.
  */
 import { BaseTechniqueHandler, firstSentence } from './types.js';
 import { ValidationError, ErrorCode } from '../errors/types.js';
@@ -15,25 +20,25 @@ export class CriteriaBasedAnalysisHandler extends BaseTechniqueHandler {
             type: 'thinking',
             reversibility: 'high',
             criteria: [
-                'What does truth look like in this context?',
-                'What are normal patterns for this domain?',
-                'What are context-specific validity markers?',
+                'What would a complete, well-sourced account of this include?',
+                'Which records, data or documents should exist if the claim is true?',
+                'What counts as independent evidence in this domain?',
                 'What baseline expectations should we establish?',
             ],
             assessmentType: 'reference',
         },
         {
             name: 'Cognitive Criteria Analysis',
-            focus: 'Evaluate logical consistency and detail richness',
+            focus: 'Evaluate logical consistency and how well evidence supports each claim',
             emoji: '🧠',
             type: 'thinking',
             reversibility: 'high',
             criteria: [
                 'Is there logical consistency throughout?',
-                'Are there unexpected complications that add credibility?',
-                'Are there appropriate self-corrections?',
-                'Is uncertainty acknowledged appropriately?',
-                'Is the level of detail consistent with genuine experience?',
+                'Is each key claim tied to named evidence?',
+                "Which claims rest only on the source's own word?",
+                'Is uncertainty acknowledged where the evidence is thin?',
+                'Do the conclusions follow from the evidence given?',
             ],
             assessmentType: 'cognitive',
         },
@@ -59,15 +64,15 @@ export class CriteriaBasedAnalysisHandler extends BaseTechniqueHandler {
         },
         {
             name: 'Reality Monitoring',
-            focus: 'Distinguish experienced vs. imagined elements',
+            focus: 'Check claims against independent sources and expected records',
             emoji: '🔍',
             type: 'action',
             criteria: [
-                'Are sensory details present and consistent?',
-                'Are contextual details verifiable?',
-                'Can elements be cross-referenced with external sources?',
-                'Are there signs of fabrication or imagination?',
-                'Do details match known reality constraints?',
+                'Which claims can an independent source corroborate?',
+                'Which expected records or data are missing?',
+                'What alternate explanations fit the same evidence?',
+                'What evidence would disprove the claim?',
+                'Do details match known constraints?',
             ],
             assessmentType: 'reality',
             reflexiveEffects: {
@@ -86,7 +91,7 @@ export class CriteriaBasedAnalysisHandler extends BaseTechniqueHandler {
                 'What is the overall confidence level?',
                 'What uncertainty bounds exist?',
                 'Which factors are path-dependent?',
-                'What validity score emerges?',
+                'What validity score does the evidence support?',
                 'What actions does this assessment support?',
             ],
             assessmentType: 'synthesis',
@@ -106,8 +111,8 @@ export class CriteriaBasedAnalysisHandler extends BaseTechniqueHandler {
             name: 'Criteria-Based Analysis',
             emoji: '🔬',
             totalSteps: 5,
-            description: 'Systematic evaluation of authenticity and validity using established criteria',
-            focus: 'Truth verification through multi-criteria assessment',
+            description: 'Systematic evaluation of a claim, document or proposal against its evidence',
+            focus: 'Claim verification against named evidence and independent sources',
             enhancedFocus: 'Reduces cognitive biases and provides structured approach to validation',
             parallelSteps: {
                 canParallelize: false,
@@ -134,33 +139,34 @@ export class CriteriaBasedAnalysisHandler extends BaseTechniqueHandler {
 
 For the problem: "${problem}"
 
-Establish what "truth" and validity look like in this specific context. This creates your reference framework.
+Establish what a valid, well-sourced account looks like in this specific context. This creates your reference framework.
 
 Consider these criteria:
 ${criteria.map(c => `• ${c}`).join('\n')}
 
 Key Actions:
 1. Map normal patterns for this domain
-2. Identify context-specific validity markers  
-3. Document expected characteristics
-4. Note any domain-specific truth indicators
+2. List the records and data that should exist if the claim holds
+3. Decide what counts as independent evidence
+4. Note domain-specific validity markers
 
-Output: A clear baseline of what valid/true looks like in this context`,
+Output: A clear baseline of what a valid, well-sourced account looks like in this context`,
             2: `🧠 **Step 2: Cognitive Criteria Analysis**
 
 Evaluating: "${problem}"
 
-Analyze the logical consistency and cognitive markers of the information or solution.
+Analyze the logical consistency of the information or solution and how well evidence supports it.
 
 Apply these cognitive criteria:
 ${criteria.map(c => `• ${c}`).join('\n')}
 
-Key Markers to Assess:
-- Detail richness and specificity
+Key Points to Assess:
 - Logical flow and consistency
-- Presence of unexpected complications
+- Which claims cite named evidence and which do not
+- Whether the conclusions follow from that evidence
 - Appropriate uncertainty acknowledgment
-- Self-corrections that add credibility
+
+Judge the claims and their evidence. Do not score a person's honesty from wording or style.
 
 Output: Cognitive validity assessment with specific evidence`,
             3: `💭 **Step 3: Motivational Analysis**
@@ -185,16 +191,16 @@ Output: Map of incentives and biases affecting validity`,
 
 Verifying: "${problem}"
 
-Distinguish between experienced reality and imagined/fabricated elements through active verification.
+Check the claims against independent evidence through active verification.
 
-Apply reality monitoring criteria:
+Apply these verification criteria:
 ${criteria.map(c => `• ${c}`).join('\n')}
 
 Verification Actions:
-- Check sensory and contextual details
-- Cross-reference with external sources
+- Cross-reference key claims with external sources
+- List the expected records that are missing
+- Name alternate explanations that fit the same evidence
 - Verify against known constraints
-- Look for fabrication indicators
 
 ⚠️ High Reflexivity: This step commits you to a specific reality model that affects trust relationships.
 

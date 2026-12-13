@@ -51,6 +51,16 @@ export interface NumberingMismatch {
     stepsBefore: number;
 }
 /**
+ * The first enforced field gate this step fails, or undefined. Same predicate
+ * as the advisory finding (field presence only, never the output text), so a
+ * step refused under strict order is exactly a step that draws the finding
+ * under advisory.
+ */
+export declare function failedEnforcedFieldGate(input: ExecuteThinkingStepInput, techniqueLocalStep: number): {
+    field: string;
+    message: string;
+} | undefined;
+/**
  * One wording for the numbering verdict on both channels: the advisory finding
  * here and the strict refusal in strictStepOrder.ts. Both remedies are named
  * because re-sending in the caller's own convention does not clear it: the
