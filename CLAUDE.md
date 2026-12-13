@@ -218,6 +218,8 @@ Useful environment variables (full list in `README.md` and `src/config/`):
 - `STEP_ORDER_ENFORCEMENT=strict` — refuse out-of-order steps, contradictory numbering and
   unassigned stimuli with `E211`, recording nothing (default `advisory`: record and redirect). A
   plan's `strictness: 'enforcing'` does the same per plan (#298).
+- `RUIN_RISK_VERDICT=on` — turn on the keyword ruin verdict (`ruinAssessment` field, escalation
+  warnings on stderr). Off by default since 3.2.0: the keyword scan misread plain text both ways.
 - `DISABLE_THOUGHT_LOGGING=true` — suppress visual thought-progress output on stderr. **Default-on
   for the CLI** so stdout stays a single parseable JSON value.
 

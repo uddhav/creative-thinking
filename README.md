@@ -1370,6 +1370,9 @@ The server supports environment variables for advanced features:
   numbering pairing, or a stimulus the plan did not assign (default: advisory, which records the
   step and redirects or flags it; `strict` refuses it with `E211` and records nothing). A plan's
   `strictness: 'enforcing'` turns strict on for that plan alone.
+- `RUIN_RISK_VERDICT=off|on` - The keyword ruin verdict, its `ruinAssessment` response field and its
+  escalation warnings on stderr (default: `off` since 3.2.0, because the keyword scan misread plain
+  text in both directions; `on` restores the 3.1 behaviour)
 
 ### MCP Sampling Configuration
 

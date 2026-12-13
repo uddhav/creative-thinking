@@ -376,11 +376,11 @@ data, not only as prose), and every warning/verdict field (`ergodicityMetrics`, 
 one of them is a SCAMPER action that recorded an option, absent otherwise,
 `flexibilityScore`/`flexibilityMessage`, `earlyWarningState`, `escapeRecommendation`,
 `reflexivityWarning`, `reflectionRequired`, `optionGeneration`, `ergodicityCheck`,
-`alternativeSuggestions`, `realityAssessment`, the `ruinAssessment` verdict, the
-`appliedReversibility` clamp audit, and on scamper steps `pathImpact` — the server's reversibility
-judgment about this step, with its per-step `reversible` flag). `advisoryFindings` and the autoSave
-status fields ride every verbosity mode — they attach after the filter, the way the completion block
-does.
+`alternativeSuggestions`, `realityAssessment`, the `ruinAssessment` verdict (only with
+`RUIN_RISK_VERDICT=on`), the `appliedReversibility` clamp audit, and on scamper steps `pathImpact` —
+the server's reversibility judgment about this step, with its per-step `reversible` flag).
+`advisoryFindings` and the autoSave status fields ride every verbosity mode — they attach after the
+filter, the way the completion block does.
 
 The rule is: **this step's verdicts stay; echoes and cumulative re-sends drop.** Two kinds of field
 go. Echoes of your own input — `problem`, `output`, technique field values — are replaced by
@@ -671,6 +671,7 @@ parallel-safe.
 | `DISABLE_THOUGHT_LOGGING` | `true`                 | Suppresses the visual progress output that would otherwise hit stderr. CLI sets this if unset so stderr stays manageable.                                                                                                                                                                                                                                                                           |
 | `PERSONA_CATALOG_PATH`    | unset                  | Path to a JSON file with additional personas. Merges with built-ins; same id overrides built-in.                                                                                                                                                                                                                                                                                                    |
 | `STEP_ORDER_ENFORCEMENT`  | unset (`advisory`)     | `strict` refuses an out-of-order step, a contradictory numbering pairing, or an unassigned stimulus/provocation with `E211`, recording nothing; the default records the step and redirects or flags it. `--strictness enforcing` on `socketes plan` does the same for one plan.                                                                                                                     |
+| `RUIN_RISK_VERDICT`       | unset (`off`)          | `on` turns on the keyword ruin verdict: the `ruinAssessment` response field and its escalation warnings on stderr. Off by default since 3.2.0, because the keyword scan misread plain text in both directions. Anything else warns once and runs off.                                                                                                                                               |
 | `TELEMETRY_ENABLED`       | unset (off)            | Set to `true` for opt-in anonymous analytics. Off by default.                                                                                                                                                                                                                                                                                                                                       |
 | `TELEMETRY_LEVEL`         | `basic`                | `basic`, `detailed`, or `full`.                                                                                                                                                                                                                                                                                                                                                                     |
 | `NEURAL_OPTIMIZATION`     | unset                  | Enables an experimental neural-state feature in techniques that support it.                                                                                                                                                                                                                                                                                                                         |

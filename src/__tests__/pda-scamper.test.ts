@@ -2,7 +2,7 @@
  * Tests for PDA-SCAMPER (Path Dependency Analysis enhanced SCAMPER)
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { LateralThinkingServer } from '../index.js';
 import type {
   ExecuteThinkingStepInput,
@@ -51,6 +51,14 @@ interface ExecutionResponse {
 }
 
 describe('PDA-SCAMPER Enhancement', () => {
+  // The ruin-prompt check below needs the keyword verdict, opt-in since v3.2.0.
+  beforeEach(() => {
+    vi.stubEnv('RUIN_RISK_VERDICT', 'on');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   let server: LateralThinkingServer;
 
   beforeEach(() => {
