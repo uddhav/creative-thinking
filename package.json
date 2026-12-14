@@ -1,6 +1,6 @@
 {
   "name": "creative-thinking",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "Three-layer MCP server for structured creative problem-solving techniques",
   "license": "GPL-3.0",
   "author": "@uddhav",
@@ -68,7 +68,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",
     "chalk": "^6.0.1",
-    "compromise": "^14.17.0",
+    "compromise": "^14.21.0",
     "yargs": "^18.2.0"
   },
   "optionalDependencies": {

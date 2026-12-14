@@ -51,6 +51,16 @@ export interface NumberingMismatch {
     stepsBefore: number;
 }
 /**
+ * Every field-gate row as (technique, step, field), for the parity test that
+ * holds rule 2: each gated field must be named in its step's guidance text.
+ */
+export declare function listFieldGates(): Array<{
+    technique: LateralTechnique;
+    step: number;
+    field: string;
+    enforced: boolean;
+}>;
+/**
  * The first enforced field gate this step fails, or undefined. Same predicate
  * as the advisory finding (field presence only, never the output text), so a
  * step refused under strict order is exactly a step that draws the finding

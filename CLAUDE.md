@@ -311,6 +311,13 @@ Registered via `TechniqueRegistry.registerHandlers()` (singleton).
 persistence, metrics, lock, plan manager, etc.). Base64-encoded sessions survive server restarts
 with 24-hour TTL. Memory threshold at 80% heap triggers GC.
 
+**Shared session store** (since 3.2.0): every stored session carries a version and an incarnation. A
+save is conditional on the version its copy read; a loser gets `autoSaveStatus: 'conflict'` and its
+copy is dropped (`STALE_COPY`). Delete leaves a marker per incarnation (filesystem
+`deleted/<id>.json`, Postgres `creative_session_deletions`), kept 7 days, so a save that started
+before a delete cannot land after it. v3 records read as version 0, incarnation 0. Specs and TLC
+results: `specs/tla/`.
+
 **MCP Protocol**: stdout is reserved for JSON-RPC only. All visual/debug output goes to stderr.
 ESLint rules enforce this.
 

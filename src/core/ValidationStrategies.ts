@@ -654,8 +654,16 @@ export class ExecutionValidator extends BaseValidator {
         break;
     }
 
-    // Validate risk/adversarial fields
+    // Validate risk/adversarial fields.
+    //
+    // The black hat is exempt: listing risks is its whole job, and mitigations
+    // belong to the green hat that follows. In the first Phase 1 sessions
+    // (Dec 13 2026) this warning fired on a black hat that sent six risks, and
+    // the caller was right to ignore it. A warning that is correct to ignore
+    // teaches callers to ignore the advisory channel.
+    const isBlackHat = data.technique === 'six_hats' && data.hatColor === 'black';
     if (
+      !isBlackHat &&
       data.risks !== undefined &&
       (data.risks as unknown[]).length > 0 &&
       (!data.mitigations || (data.mitigations as unknown[]).length === 0)
