@@ -1,3 +1,34 @@
+## [v3.2.1] - 2026-12-14
+
+### Changes from PR #541
+
+- fix: act on the first Phase 1 findings (v3.3.0)
+
+### Changes from PR #540
+
+- chore(deps-dev): bump the development group (@types/node 26.6.12, typescript-eslint 8.75.0,
+  vitest and @vitest/coverage-v8 5.1.2, eslint-config-prettier 10.2.0, prettier 3.10.3)
+
+### Changes from PR #527
+
+- chore(deps): bump compromise from 14.20.0 to 14.21.0
+
+### Changes from PR #528
+
+- ci(deps): bump the codeql group from 4.38.1 to 4.39.6
+
+### Changes from PR #529
+
+- ci(deps): bump actions/setup-node from 7.0.0 to 7.2.0
+
+### Changes from PR #530
+
+- ci(deps): bump anthropics/claude-code-action from 1.0.240 to 1.0.298
+
+### Changes from PR #531
+
+- ci(deps): bump amannn/action-semantic-pull-request from 6.1.1 to 6.1.4
+
 ## [v3.2.0] - 2026-12-13
 
 ### Changes from PR #539
