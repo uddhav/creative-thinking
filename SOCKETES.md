@@ -376,11 +376,11 @@ data, not only as prose), and every warning/verdict field (`ergodicityMetrics`, 
 one of them is a SCAMPER action that recorded an option, absent otherwise,
 `flexibilityScore`/`flexibilityMessage`, `earlyWarningState`, `escapeRecommendation`,
 `reflexivityWarning`, `reflectionRequired`, `optionGeneration`, `ergodicityCheck`,
-`alternativeSuggestions`, `realityAssessment`, the `ruinAssessment` verdict, the
-`appliedReversibility` clamp audit, and on scamper steps `pathImpact` — the server's reversibility
-judgment about this step, with its per-step `reversible` flag). `advisoryFindings` and the autoSave
-status fields ride every verbosity mode — they attach after the filter, the way the completion block
-does.
+`alternativeSuggestions`, `realityAssessment`, the `ruinAssessment` verdict (only with
+`RUIN_RISK_VERDICT=on`), the `appliedReversibility` clamp audit, and on scamper steps `pathImpact` —
+the server's reversibility judgment about this step, with its per-step `reversible` flag).
+`advisoryFindings` and the autoSave status fields ride every verbosity mode — they attach after the
+filter, the way the completion block does.
 
 The rule is: **this step's verdicts stay; echoes and cumulative re-sends drop.** Two kinds of field
 go. Echoes of your own input — `problem`, `output`, technique field values — are replaced by
@@ -670,7 +670,8 @@ parallel-safe.
 | `PERSISTENCE_TTL_DAYS`    | unset (never delete)   | Whole number of days, minimum 1. When set, plans and sessions whose last write is older are deleted at startup and on the cleaner tick, on both backends. Anything else (0, fractions, text) warns once and means never. With a TTL set the CLI waits for the startup sweep before it exits, so under `PERSISTENCE_TYPE=postgres` an unreachable database delays every call by its connect timeout. |
 | `DISABLE_THOUGHT_LOGGING` | `true`                 | Suppresses the visual progress output that would otherwise hit stderr. CLI sets this if unset so stderr stays manageable.                                                                                                                                                                                                                                                                           |
 | `PERSONA_CATALOG_PATH`    | unset                  | Path to a JSON file with additional personas. Merges with built-ins; same id overrides built-in.                                                                                                                                                                                                                                                                                                    |
-| `STEP_ORDER_ENFORCEMENT`  | unset (`advisory`)     | `strict` refuses an out-of-order step, a contradictory numbering pairing, or an unassigned stimulus/provocation with `E211`, recording nothing; the default records the step and redirects or flags it. `--strictness enforcing` on `socketes plan` does the same for one plan.                                                                                                                     |
+| `STEP_ORDER_ENFORCEMENT`  | unset (`advisory`)     | `strict` refuses an out-of-order step, a contradictory numbering pairing, an unassigned stimulus/provocation, or a steelman step 3/6 without `opposingHolders`/`decisiveFindings` with `E211`, recording nothing; the default records the step and redirects or flags it. `--strictness enforcing` on `socketes plan` does the same for one plan.                                                   |
+| `RUIN_RISK_VERDICT`       | unset (`off`)          | `on` turns on the keyword ruin verdict: the `ruinAssessment` response field and its escalation warnings on stderr. Off by default since 3.2.0, because the keyword scan misread plain text in both directions. Anything else warns once and runs off.                                                                                                                                               |
 | `TELEMETRY_ENABLED`       | unset (off)            | Set to `true` for opt-in anonymous analytics. Off by default.                                                                                                                                                                                                                                                                                                                                       |
 | `TELEMETRY_LEVEL`         | `basic`                | `basic`, `detailed`, or `full`.                                                                                                                                                                                                                                                                                                                                                                     |
 | `NEURAL_OPTIMIZATION`     | unset                  | Enables an experimental neural-state feature in techniques that support it.                                                                                                                                                                                                                                                                                                                         |
@@ -884,8 +885,10 @@ the `recovery` array names the missing step in both accepted forms (within-techn
 and carries that step's own prompt; for the other two shapes it names the corrected numbering or the
 assigned value. Under the default, advisory mode, all three shapes are accepted and the response
 redirects or flags instead. Also refused under strict: a revision (`isRevision`) whose predecessor
-is missing, and a terminating step (`--no-next-step-needed`) with a hole. Encoded planIds carry no
-`strictness`, so for them only the environment variable applies.
+is missing, a terminating step (`--no-next-step-needed`) with a hole, and (since 3.2.0) a
+`steelman_red_team` step 3 with no `opposingHolders` or step 6 with no `decisiveFindings`; advisory
+mode records those two and attaches a `fields.steelman_red_team.step3` or `.step6` finding. Encoded
+planIds carry no `strictness`, so for them only the environment variable applies.
 
 ### Error code ranges
 

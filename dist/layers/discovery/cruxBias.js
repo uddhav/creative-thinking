@@ -5,10 +5,15 @@ import { TECHNIQUE_FIT } from './TechniqueRecommender.js';
  */
 export const CRUX_BIAS = {
     // The problem statement itself is suspect.
+    // v3.2.0: featured techniques only. Competing hypotheses test which
+    // reading of the problem the evidence supports, superposition holds rival
+    // framings open, and a provocation breaks the frame. Critique leads because
+    // it beat a plain self-check in the Dec 2026 blind test; po made one answer
+    // worse there, so it ranks last.
     framing: {
-        first_principles: TECHNIQUE_FIT.PRIMARY,
-        paradoxical_problem: TECHNIQUE_FIT.STRONG,
-        context_reframing: TECHNIQUE_FIT.SOLID,
+        competing_hypotheses: TECHNIQUE_FIT.PRIMARY,
+        quantum_superposition: TECHNIQUE_FIT.STRONG,
+        po: TECHNIQUE_FIT.SOLID,
     },
     // Named people disagree on a decision.
     contested: {
@@ -24,21 +29,24 @@ export const CRUX_BIAS = {
     },
     // Options exist but cannot be compared.
     evaluation: {
-        criteria_based_analysis: TECHNIQUE_FIT.PRIMARY,
-        latticework: TECHNIQUE_FIT.STRONG,
-        quantum_superposition: TECHNIQUE_FIT.SOLID,
+        competing_hypotheses: TECHNIQUE_FIT.PRIMARY,
+        steelman_red_team: TECHNIQUE_FIT.STRONG,
+        cognitive_bias_audit: TECHNIQUE_FIT.SOLID,
     },
     // Unknown failure modes dominate.
     risk: {
-        anecdotal_signal: TECHNIQUE_FIT.PRIMARY,
-        steelman_red_team: TECHNIQUE_FIT.STRONG,
-        six_hats: TECHNIQUE_FIT.SOLID,
+        steelman_red_team: TECHNIQUE_FIT.PRIMARY,
+        six_hats: TECHNIQUE_FIT.STRONG,
+        cognitive_bias_audit: TECHNIQUE_FIT.SOLID,
     },
     // Sequencing or irreversibility constrains everything.
+    // v3.2.0: featured techniques only. TRIZ resolves the sequencing
+    // contradiction, superposition keeps options open until the irreversible
+    // step, and the keeper test asks whether to start the path again today.
     path: {
-        temporal_creativity: TECHNIQUE_FIT.PRIMARY,
-        triz: TECHNIQUE_FIT.STRONG,
-        temporal_work: TECHNIQUE_FIT.SOLID,
+        triz: TECHNIQUE_FIT.PRIMARY,
+        quantum_superposition: TECHNIQUE_FIT.STRONG,
+        keeper_test: TECHNIQUE_FIT.SOLID,
     },
 };
 // Bias combination lives in TechniqueRecommender (combineBiasMaps) — putting

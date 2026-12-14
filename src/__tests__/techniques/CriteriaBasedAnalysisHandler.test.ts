@@ -21,7 +21,7 @@ describe('CriteriaBasedAnalysisHandler', () => {
       expect(info.emoji).toBe('🔬');
       expect(info.totalSteps).toBe(5);
       expect(info.description).toContain('Systematic evaluation');
-      expect(info.focus).toContain('Truth verification');
+      expect(info.focus).toContain('Claim verification');
       expect(info.parallelSteps?.canParallelize).toBe(false);
       expect(info.reflexivityProfile?.primaryCommitmentType).toBe('structural');
       expect(info.reflexivityProfile?.riskLevel).toBe('low');
@@ -79,7 +79,7 @@ describe('CriteriaBasedAnalysisHandler', () => {
       const guidance = handler.getStepGuidance(1, problem);
       expect(guidance).toContain('Baseline Assessment');
       expect(guidance).toContain(problem);
-      expect(guidance).toContain('truth');
+      expect(guidance).toContain('well-sourced');
       expect(guidance).toContain('validity');
       expect(guidance).toContain('normal patterns');
     });
@@ -88,8 +88,7 @@ describe('CriteriaBasedAnalysisHandler', () => {
       const guidance = handler.getStepGuidance(2, problem);
       expect(guidance).toContain('Cognitive Criteria Analysis');
       expect(guidance).toContain('logical consistency');
-      expect(guidance).toContain('Detail richness');
-      expect(guidance).toContain('unexpected complications');
+      expect(guidance).toContain('named evidence');
     });
 
     it('should provide guidance for step 3 - Motivational Analysis', () => {
@@ -188,6 +187,47 @@ describe('CriteriaBasedAnalysisHandler', () => {
       const insights = handler.extractInsights(history);
       expect(insights).toContain('Validity Score: 25%');
       expect(insights).toContain('Very low validity - Major red flags present');
+    });
+  });
+
+  describe('no personal credibility scoring', () => {
+    // v3.2.0 removed the deception-research cues (credibility-adding
+    // complications, "genuine experience" detail, sensory detail, fabrication
+    // signs). The technique checks claims against evidence; it must not ask the
+    // model to judge a person's honesty from wording or style.
+    const cue = /credib|genuine experience|sensory|fabricat|imagin|deception|self-correction/i;
+
+    it('keeps the 5 steps and their names, so v3 plans still resume', () => {
+      expect(handler.getTechniqueInfo().totalSteps).toBe(5);
+      expect([1, 2, 3, 4, 5].map(n => handler.getStepInfo(n).name)).toEqual([
+        'Baseline Assessment',
+        'Cognitive Criteria Analysis',
+        'Motivational Analysis',
+        'Reality Monitoring',
+        'Validity Synthesis',
+      ]);
+    });
+
+    it('has no credibility cue in any step focus, criteria or guidance', () => {
+      const info = handler.getTechniqueInfo();
+      expect(`${info.description} ${info.focus}`).not.toMatch(cue);
+      for (let step = 1; step <= 5; step++) {
+        const stepInfo = handler.getStepInfo(step) as { focus: string; criteria?: string[] };
+        expect(stepInfo.focus).not.toMatch(cue);
+        for (const criterion of stepInfo.criteria ?? []) {
+          expect(criterion).not.toMatch(cue);
+        }
+        expect(
+          handler.getStepGuidance(step, 'Should we accept the vendor postmortem?')
+        ).not.toMatch(cue);
+      }
+    });
+
+    it('asks for corroboration, missing records and alternate explanations', () => {
+      const guidance = handler.getStepGuidance(4, 'Should we accept the vendor postmortem?');
+      expect(guidance).toContain('independent');
+      expect(guidance).toContain('missing');
+      expect(guidance).toContain('alternate explanations');
     });
   });
 });

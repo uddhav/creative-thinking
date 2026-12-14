@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { executeThinkingStep } from '../../layers/execution.js';
 import { SessionManager } from '../../core/SessionManager.js';
 import { TechniqueRegistry } from '../../techniques/TechniqueRegistry.js';
@@ -28,6 +28,12 @@ describe('Ergodicity Prompts', () => {
     metricsCollector = new MetricsCollector();
     complexityAnalyzer = new HybridComplexityAnalyzer();
     ergodicityManager = new ErgodicityManager();
+    // The keyword ruin verdict is opt-in since v3.2.0; these tests cover it.
+    vi.stubEnv('RUIN_RISK_VERDICT', 'on');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   describe('Ergodicity prompts on first step', () => {

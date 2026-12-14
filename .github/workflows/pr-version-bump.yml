@@ -46,6 +46,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write # dispatches ci.yml on the bump branch; see "Run CI on the bump PR"
     env:
       # This job commits and pushes. Without this, `npm ci` installs husky and
       # the hooks fire on the runner: pre-commit runs the full suite again, and
@@ -62,7 +63,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
           cache: 'npm'
@@ -310,6 +311,23 @@ jobs:
             --head "$branch_name" \
             --label "release" \
             --label "automated"
+
+      # A PR opened with GITHUB_TOKEN does start its pull_request workflows,
+      # but GitHub holds them as "action_required" until someone with write
+      # access presses "Approve workflows to run" (seen on #536). Until then
+      # the PR shows no checks, and a bump that broke the docs rewrite above
+      # or the lockfile could merge and tag untested. workflow_dispatch is
+      # exempt from that hold, and ci.yml takes it, so dispatch it on the bump
+      # branch; its checks run against the bump commit, which is the PR's
+      # head. The held runs stay held; approving them adds a second CI run.
+      # semantic-release.yml dispatches this workflow the same way.
+      - name: Run CI on the bump PR
+        if: steps.bump.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run ci.yml --ref "$branch_name"
+          echo "Dispatched ci.yml on $branch_name"
 
       # Exactly one open bump PR, always the newest.
       #

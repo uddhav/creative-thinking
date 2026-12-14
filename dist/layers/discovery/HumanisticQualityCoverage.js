@@ -7,7 +7,7 @@
  * "To be a real Human, one needs intelligence, courage, tenacity,
  * curiosity, and a strong sense of justice."
  */
-import { ALL_LATERAL_TECHNIQUES } from '../../types/index.js';
+import { FEATURED_TECHNIQUES } from '../../techniques/featured.js';
 export const ALL_HUMANISTIC_QUALITIES = [
     'intelligence',
     'courage',
@@ -290,7 +290,8 @@ export class HumanisticQualityCoverage {
      */
     static findTechniquesForQuality(quality, excludeTechniques) {
         const excludeSet = new Set(excludeTechniques);
-        return ALL_LATERAL_TECHNIQUES.filter(t => !excludeSet.has(t))
+        // Fillers come from the featured list only (v3.2.0).
+        return FEATURED_TECHNIQUES.filter(t => !excludeSet.has(t))
             .map(t => ({ technique: t, score: TECHNIQUE_QUALITY_PROFILES[t][quality] }))
             .filter(entry => entry.score >= COVERAGE_THRESHOLD)
             .sort((a, b) => b.score - a.score)

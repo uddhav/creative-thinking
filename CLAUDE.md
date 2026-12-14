@@ -215,9 +215,12 @@ Useful environment variables (full list in `README.md` and `src/config/`):
   startup and on the cleaner tick; unset means never delete (#357)
 - `PERSONA_CATALOG_PATH=/path/to/personas.json` — merge external personas with the built-in catalog
 - `TELEMETRY_ENABLED=true` — opt-in anonymous analytics
-- `STEP_ORDER_ENFORCEMENT=strict` — refuse out-of-order steps, contradictory numbering and
-  unassigned stimuli with `E211`, recording nothing (default `advisory`: record and redirect). A
-  plan's `strictness: 'enforcing'` does the same per plan (#298).
+- `STEP_ORDER_ENFORCEMENT=strict` — refuse out-of-order steps, contradictory numbering, unassigned
+  stimuli and steelman steps 3/6 without `opposingHolders`/`decisiveFindings` with `E211`, recording
+  nothing (default `advisory`: record and redirect). A plan's `strictness: 'enforcing'` does the
+  same per plan (#298).
+- `RUIN_RISK_VERDICT=on` — turn on the keyword ruin verdict (`ruinAssessment` field, escalation
+  warnings on stderr). Off by default since 3.2.0: the keyword scan misread plain text both ways.
 - `DISABLE_THOUGHT_LOGGING=true` — suppress visual thought-progress output on stderr. **Default-on
   for the CLI** so stdout stays a single parseable JSON value.
 
@@ -296,7 +299,10 @@ Registered via `TechniqueRegistry.registerHandlers()` (singleton).
 **Execution Flow**: `LateralThinkingServer` (src/index.ts) delegates to layer modules:
 
 - Discovery: `src/layers/discovery.ts` → `ProblemAnalyzer` + `TechniqueScorer` +
-  `TechniqueRecommender`
+  `TechniqueRecommender`. Since v3.2.0 discovery recommends only the 10 techniques in
+  `src/techniques/featured.ts` (category picks, crux injection, wildcards and quality fill all draw
+  from it); the other 22 stay valid by name, and `plan_thinking_session` warns when a plan names
+  one. A new technique is unlisted until it is added to that file.
 - Planning: `src/layers/planning.ts` → `ExecutionGraphGenerator` creates DAGs
 - Execution: `src/layers/execution.ts` → `ExecutionValidator` → `ErgodicityOrchestrator` →
   `ExecutionResponseBuilder`
@@ -304,6 +310,13 @@ Registered via `TechniqueRegistry.registerHandlers()` (singleton).
 **Session Management**: `SessionManager` coordinates 9 sub-components (encoder, cleaner,
 persistence, metrics, lock, plan manager, etc.). Base64-encoded sessions survive server restarts
 with 24-hour TTL. Memory threshold at 80% heap triggers GC.
+
+**Shared session store** (since 3.2.0): every stored session carries a version and an incarnation. A
+save is conditional on the version its copy read; a loser gets `autoSaveStatus: 'conflict'` and its
+copy is dropped (`STALE_COPY`). Delete leaves a marker per incarnation (filesystem
+`deleted/<id>.json`, Postgres `creative_session_deletions`), kept 7 days, so a save that started
+before a delete cannot land after it. v3 records read as version 0, incarnation 0. Specs and TLC
+results: `specs/tla/`.
 
 **MCP Protocol**: stdout is reserved for JSON-RPC only. All visual/debug output goes to stderr.
 ESLint rules enforce this.

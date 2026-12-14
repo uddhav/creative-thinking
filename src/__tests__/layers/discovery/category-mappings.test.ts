@@ -114,7 +114,9 @@ describe('Enhanced Category Mappings', () => {
 
   describe('TechniqueRecommender - Enhanced Mappings', () => {
     describe('Technical Category Enhancements', () => {
-      it('should recommend first_principles for technical problems', () => {
+      it('does not recommend unlisted first_principles for technical problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'technical',
           undefined,
@@ -124,8 +126,7 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const firstPrinciples = recommendations.find(r => r.technique === 'first_principles');
-        expect(firstPrinciples).toBeDefined();
-        expect(firstPrinciples?.reasoning).toContain('fundamental components');
+        expect(firstPrinciples).toBeUndefined();
       });
 
       it('should recommend triz for technical problems', () => {
@@ -142,7 +143,9 @@ describe('Enhanced Category Mappings', () => {
         expect(triz?.reasoning).toContain('Systematic innovation');
       });
 
-      it('should recommend biomimetic_path for technical problems', () => {
+      it('does not recommend unlisted biomimetic_path for technical problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         // Use high complexity to get more recommendations
         const recommendations = recommender.recommendTechniques(
           'technical',
@@ -153,13 +156,14 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const biomimetic = recommendations.find(r => r.technique === 'biomimetic_path');
-        expect(biomimetic).toBeDefined();
-        expect(biomimetic?.reasoning).toContain('Nature-inspired');
+        expect(biomimetic).toBeUndefined();
       });
     });
 
     describe('Creative Category Enhancements', () => {
-      it('should recommend perception_optimization for creative problems', () => {
+      it('does not recommend unlisted perception_optimization for creative problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'creative',
           undefined,
@@ -169,11 +173,12 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const perception = recommendations.find(r => r.technique === 'perception_optimization');
-        expect(perception).toBeDefined();
-        expect(perception?.reasoning).toContain('subjective experience');
+        expect(perception).toBeUndefined();
       });
 
-      it('should recommend anecdotal_signal for creative problems', () => {
+      it('does not recommend unlisted anecdotal_signal for creative problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'creative',
           undefined,
@@ -183,11 +188,12 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const anecdotal = recommendations.find(r => r.technique === 'anecdotal_signal');
-        expect(anecdotal).toBeDefined();
-        expect(anecdotal?.reasoning).toContain('outliers');
+        expect(anecdotal).toBeUndefined();
       });
 
-      it('should recommend context_reframing for creative problems', () => {
+      it('does not recommend unlisted context_reframing for creative problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         // Use high complexity to get more recommendations
         const recommendations = recommender.recommendTechniques(
           'creative',
@@ -198,13 +204,14 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const context = recommendations.find(r => r.technique === 'context_reframing');
-        expect(context).toBeDefined();
-        expect(context?.reasoning).toContain('environmental context');
+        expect(context).toBeUndefined();
       });
     });
 
     describe('Process Category Enhancements', () => {
-      it('should recommend temporal_work for process problems', () => {
+      it('does not recommend unlisted temporal_work for process problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'process',
           undefined,
@@ -214,11 +221,12 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const temporal = recommendations.find(r => r.technique === 'temporal_work');
-        expect(temporal).toBeDefined();
-        expect(temporal?.reasoning).toContain('timing');
+        expect(temporal).toBeUndefined();
       });
 
-      it('should recommend nine_windows for process problems', () => {
+      it('does not recommend unlisted nine_windows for process problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'process',
           undefined,
@@ -228,13 +236,14 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const nineWindows = recommendations.find(r => r.technique === 'nine_windows');
-        expect(nineWindows).toBeDefined();
-        expect(nineWindows?.reasoning).toContain('process analysis');
+        expect(nineWindows).toBeUndefined();
       });
     });
 
     describe('Strategic Category Enhancements', () => {
-      it('should recommend perception_optimization for strategic problems', () => {
+      it('does not recommend unlisted perception_optimization for strategic problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'strategic',
           undefined,
@@ -244,11 +253,12 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const perception = recommendations.find(r => r.technique === 'perception_optimization');
-        expect(perception).toBeDefined();
-        expect(perception?.reasoning).toContain('value perception');
+        expect(perception).toBeUndefined();
       });
 
-      it('should recommend context_reframing for strategic problems', () => {
+      it('does not recommend unlisted context_reframing for strategic problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'strategic',
           undefined,
@@ -258,11 +268,12 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const context = recommendations.find(r => r.technique === 'context_reframing');
-        expect(context).toBeDefined();
-        expect(context?.reasoning).toContain('competitive environment');
+        expect(context).toBeUndefined();
       });
 
-      it('should recommend first_principles for strategic problems', () => {
+      it('does not recommend unlisted first_principles for strategic problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         // Use high complexity to get more recommendations
         const recommendations = recommender.recommendTechniques(
           'strategic',
@@ -273,13 +284,14 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const firstPrinciples = recommendations.find(r => r.technique === 'first_principles');
-        expect(firstPrinciples).toBeDefined();
-        expect(firstPrinciples?.reasoning).toContain('fundamental market truths');
+        expect(firstPrinciples).toBeUndefined();
       });
     });
 
     describe('Systems Category Enhancements', () => {
-      it('should recommend first_principles for systems problems', () => {
+      it('does not recommend unlisted first_principles for systems problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'systems',
           undefined,
@@ -289,11 +301,12 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const firstPrinciples = recommendations.find(r => r.technique === 'first_principles');
-        expect(firstPrinciples).toBeDefined();
-        expect(firstPrinciples?.reasoning).toContain('fundamental components');
+        expect(firstPrinciples).toBeUndefined();
       });
 
-      it('should recommend meta_learning for systems problems', () => {
+      it('does not recommend unlisted meta_learning for systems problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'systems',
           undefined,
@@ -303,13 +316,14 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const metaLearning = recommendations.find(r => r.technique === 'meta_learning');
-        expect(metaLearning).toBeDefined();
-        expect(metaLearning?.reasoning).toContain('system patterns');
+        expect(metaLearning).toBeUndefined();
       });
     });
 
     describe('Communication Category Enhancements', () => {
-      it('should recommend perception_optimization for communication problems', () => {
+      it('does not recommend unlisted perception_optimization for communication problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'communication',
           undefined,
@@ -319,13 +333,14 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const perception = recommendations.find(r => r.technique === 'perception_optimization');
-        expect(perception).toBeDefined();
-        expect(perception?.reasoning).toContain('message perception');
+        expect(perception).toBeUndefined();
       });
     });
 
     describe('Organizational Category Enhancements', () => {
-      it('should recommend context_reframing for organizational problems', () => {
+      it('does not recommend unlisted context_reframing for organizational problems', () => {
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): the arm still
+        // names it, but discovery filters it out; it stays callable by name.
         const recommendations = recommender.recommendTechniques(
           'organizational',
           undefined,
@@ -335,8 +350,7 @@ describe('Enhanced Category Mappings', () => {
         );
 
         const context = recommendations.find(r => r.technique === 'context_reframing');
-        expect(context).toBeDefined();
-        expect(context?.reasoning).toContain('organizational');
+        expect(context).toBeUndefined();
       });
     });
   });

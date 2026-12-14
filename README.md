@@ -131,6 +131,9 @@ How it behaves:
   Thinking plans and sessions are keyed by their own ids, so they survive only if persistence is on.
 - **One instance, or postgres.** The filesystem adapter is local to one machine. Run one instance
   with a volume, or use `PERSISTENCE_TYPE=postgres` to scale out.
+- **Shared stores are safe since 3.2.0.** Every save is checked against the version it read, so two
+  instances on one store never overwrite each other's steps, and a deleted session stays deleted.
+  A step that loses a race returns `autoSaveStatus: "conflict"`; the client resends it and it lands.
 - **Loopback is guarded.** Bound to `127.0.0.1` or `localhost`, the server refuses requests whose
   `Host` header is not a loopback name. This blocks DNS rebinding from a web page.
 - **Protect a public URL.** On a public bind with no token, anyone who finds the URL can call the
@@ -351,9 +354,20 @@ reflexivity tracking. The collection includes 21 core creative techniques, 3 ana
 techniques, 4 behavioral economics techniques inspired by Rory Sutherland, 3 judgment and retention
 techniques, and 1 adversarial review technique:
 
+**Featured techniques (v3.2.0)**: `discover_techniques` recommends from 10 featured techniques only.
+Core: `steelman_red_team`, `competing_hypotheses`, `keeper_test`, `cognitive_bias_audit`,
+`six_hats`. On trial: `triz`, `po`, `random_entry`, `scamper`, `quantum_superposition`. Treat the
+recommendations as options to pick from. The other 22 techniques stay valid by name in
+`plan_thinking_session` and `execute_thinking_step`, and plans saved under v3 still resume. A plan
+that names one of them carries a warning that it is not recommended by default. For 11 of them
+(`criteria_based_analysis`, `linguistic_forensics`, `neural_state`, `neuro_computational`,
+`meta_learning`, `yes_and`, `design_thinking`, `temporal_work`, `cultural_integration`,
+`reverse_benchmarking`, `anecdotal_signal`) the warning adds that v4 may remove them. If you rely on
+one, open an issue.
+
 **Note**: The discovery layer includes a wildcard technique selection feature (17.5% probability by
 default, configurable via `WILDCARD_PROBABILITY` environment variable) that randomly includes an
-additional technique to prevent algorithmic pigeonholing and encourage unexpected insights.
+additional featured technique to prevent algorithmic pigeonholing and encourage unexpected insights.
 
 - **Six Thinking Hats Plus** - Multi-perspective analysis with meta-uncertainty awareness
 - **Provocative Operation (PO)** - Pattern-breaking through systematic verification
@@ -507,15 +521,18 @@ Three new techniques provide systematic validation and truth assessment capabili
 
 #### Criteria-Based Analysis (CBA)
 
-Five-step structured approach for evaluating authenticity and validity:
+Five-step structured approach for checking a claim, document or proposal against its evidence:
 
 1. **Baseline Assessment** - Establish normal patterns and expected characteristics
-2. **Cognitive Criteria** - Evaluate logical consistency and detail richness
+2. **Cognitive Criteria** - Evaluate logical consistency and how well evidence supports each claim
 3. **Motivational Analysis** - Examine incentives and potential biases
-4. **Reality Monitoring** - Distinguish experienced vs. imagined elements
+4. **Reality Monitoring** - Check claims against independent sources and expected records
 5. **Validity Synthesis** - Integrate findings into confidence assessment
 
 Best for: Validating solutions, assessing information reliability, detecting flawed assumptions
+
+It does not score a person's honesty from wording or style. Since v3.2.0 discovery no longer
+recommends it; it runs when named, and v4 may remove it.
 
 #### Linguistic Forensics
 
@@ -1367,9 +1384,13 @@ The server supports environment variables for advanced features:
   `verbosity` (default: `minimal` since 3.0.0; set `full` for the pre-3.0 shape). The size
   difference is re-priced in `evals/evidence/verbosity-repricing.md` (`npm run evals:verbosity`)
 - `STEP_ORDER_ENFORCEMENT=advisory|strict` - What happens to an out-of-order step, a contradictory
-  numbering pairing, or a stimulus the plan did not assign (default: advisory, which records the
-  step and redirects or flags it; `strict` refuses it with `E211` and records nothing). A plan's
+  numbering pairing, a stimulus the plan did not assign, or a `steelman_red_team` step 3 without
+  `opposingHolders` or step 6 without `decisiveFindings` (default: advisory, which records the step
+  and redirects or flags it; `strict` refuses it with `E211` and records nothing). A plan's
   `strictness: 'enforcing'` turns strict on for that plan alone.
+- `RUIN_RISK_VERDICT=off|on` - The keyword ruin verdict, its `ruinAssessment` response field and its
+  escalation warnings on stderr (default: `off` since 3.2.0, because the keyword scan misread plain
+  text in both directions; `on` restores the 3.1 behaviour)
 
 ### MCP Sampling Configuration
 
@@ -1489,6 +1510,11 @@ execute_thinking_step input. This ensures progress is preserved even if the sess
 The `socketes` CLI defaults this to `true` on every `execute` call. MCP clients do not send it, so a
 hosted server should set `PERSISTENCE_AUTO_SAVE=true`, which makes `true` the default for calls that
 omit it. The Docker image sets it.
+
+A response carries `autoSaveStatus` only when the save did not go through: `disabled` (no
+persistence configured), `failed`, or, since 3.2.0, `conflict`, when another server saved or deleted
+the same session first. On `conflict` nothing was stored; resend the same step with the same
+`sessionId` and it is saved against the current record.
 
 ## Session Management
 
