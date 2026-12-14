@@ -1,3 +1,9 @@
+## [v3.2.1] - 2026-12-14
+
+### Changes from PR #541
+
+- fix: act on the first Phase 1 findings (v3.3.0)
+
 ## [v3.2.0] - 2026-12-13
 
 ### Changes from PR #539
