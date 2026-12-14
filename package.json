@@ -1,6 +1,6 @@
 {
   "name": "creative-thinking",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "Three-layer MCP server for structured creative problem-solving techniques",
   "license": "GPL-3.0",
   "author": "@uddhav",
@@ -91,6 +91,7 @@
     "eslint": "^9.33.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.7",
+    "fast-check": "^4.11.0",
     "gpt-tokenizer": "^4.0.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",

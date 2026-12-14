@@ -3,6 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import { isFeatured } from '../techniques/featured.js';
 import { LateralThinkingServer } from '../index.js';
 import type {
   ExecuteThinkingStepInput,
@@ -143,7 +144,7 @@ describe('Temporal Work Design', () => {
       expect(topRec?.effectiveness).toBeGreaterThan(0.7);
     });
 
-    it('should recommend Temporal Work for schedule optimization', () => {
+    it('discovery no longer lists Temporal Work for schedule optimization', () => {
       const input: DiscoverTechniquesInput = {
         problem: 'Managing creative work with time pressure and circadian rhythms',
         context: 'Need to balance deadline pressure with kairos opportunities',
@@ -153,19 +154,17 @@ describe('Temporal Work Design', () => {
       expect(result.isError).toBeFalsy();
       const response = JSON.parse(result.content[0]?.text || '{}') as DiscoveryResponse;
 
-      // Test behavior: Time pressure problems should be recognized as temporal
-      const validCategories = ['temporal', 'process', 'creative'];
-      expect(validCategories).toContain(response.problemCategory);
+      // Unlisted since v3.2.0 (src/techniques/featured.ts): discovery recommends
 
-      const timeManagementTechniques = ['temporal_work', 'temporal_creativity', 'neural_state'];
-      const hasRelevantRecommendation = response.recommendations.some(
-        r =>
-          timeManagementTechniques.includes(r.technique) ||
-          r.reasoning.toLowerCase().includes('time') ||
-          r.reasoning.toLowerCase().includes('rhythm') ||
-          r.reasoning.toLowerCase().includes('pressure')
-      );
-      expect(hasRelevantRecommendation).toBeTruthy();
+      // featured techniques only, and temporal_work stays callable by name (see the
+
+      // planning tests in this file).
+
+      const recommended = response.recommendations.map(r => r.technique as LateralTechnique);
+
+      expect(recommended).not.toContain('temporal_work');
+
+      expect(recommended.every(isFeatured)).toBe(true);
       expect(response.recommendations[0]?.effectiveness).toBeGreaterThan(0.7);
     });
   });

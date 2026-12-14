@@ -2,7 +2,7 @@
  * Execution Layer
  * Handles the execution of thinking steps
  */
-import { ErrorCode, PersistenceError, ValidationError } from '../errors/types.js';
+import { ErrorCode, ValidationError } from '../errors/types.js';
 import { monitorCriticalSectionAsync, addPerformanceSummary, } from '../utils/PerformanceIntegration.js';
 import { ErrorContextBuilder } from '../core/ErrorContextBuilder.js';
 import { ErrorHandler } from '../errors/ErrorHandler.js';
@@ -19,6 +19,7 @@ import { CompletionGatekeeper } from './execution/CompletionGatekeeper.js';
 import { evaluateAdvisoryGates } from './execution/advisoryGates.js';
 import { refuseIfStrict } from './execution/strictStepOrder.js';
 import { attachSteeringFields } from './execution/attachSteeringFields.js';
+import { autoSaveFailureFields } from './execution/autoSaveFailure.js';
 /**
  * Cells of a nine_windows matrix the caller marked irreversible, as declared
  * constraints.
@@ -223,6 +224,20 @@ export async function executeThinkingStep(input, sessionManager, techniqueRegist
         // why `socketes` resumes and the MCP server does not. Doing it here covers
         // both, and leaves the CLI's own attempt harmless: it returns early when
         // the session is already in memory.
+        //
+        // A copy that IS in memory may be stale: another process sharing the store
+        // can have saved newer steps, or deleted the session, since this one read
+        // it. Check the stored version first; a stale copy is dropped and the load
+        // below reads the current one. A failed check leaves the copy as it is,
+        // and the versioned save refuses it if it really was stale.
+        if (input.sessionId) {
+            try {
+                await sessionManager.refreshIfStale(input.sessionId);
+            }
+            catch (error) {
+                console.error(`[execution] Could not check stored version of ${input.sessionId}:`, error);
+            }
+        }
         if (input.sessionId && !sessionManager.getSession(input.sessionId)) {
             try {
                 await sessionManager.loadSessionFromPersistence(input.sessionId);
@@ -589,16 +604,7 @@ export async function executeThinkingStep(input, sessionManager, techniqueRegist
                         // object, and a silent failure is worst exactly where this fix
                         // matters: the CLI caller is told the step was refused, cannot tell
                         // it was also not saved, and loses it on exit anyway.
-                        attachSteeringFields(completionCheck.response, error instanceof PersistenceError &&
-                            error.code === ErrorCode.PERSISTENCE_NOT_AVAILABLE
-                            ? {
-                                autoSaveStatus: 'disabled',
-                                autoSaveMessage: 'Persistence is not configured. Session data is stored in memory only.',
-                            }
-                            : {
-                                autoSaveStatus: 'failed',
-                                autoSaveError: error instanceof Error ? error.message : 'Auto-save failed',
-                            });
+                        attachSteeringFields(completionCheck.response, autoSaveFailureFields(error, sessionManager, sessionId));
                     }
                 }
                 // The blocking response is steering output too — findings ride it.
@@ -628,15 +634,7 @@ export async function executeThinkingStep(input, sessionManager, techniqueRegist
                 catch (error) {
                     // Auto-save status rides the same past-the-verbosity-filter attach
                     // point as advisory findings — one mechanism, named once.
-                    attachSteeringFields(response, error instanceof PersistenceError && error.code === ErrorCode.PERSISTENCE_NOT_AVAILABLE
-                        ? {
-                            autoSaveStatus: 'disabled',
-                            autoSaveMessage: 'Persistence is not configured. Session data is stored in memory only.',
-                        }
-                        : {
-                            autoSaveStatus: 'failed',
-                            autoSaveError: error instanceof Error ? error.message : 'Auto-save failed',
-                        });
+                    attachSteeringFields(response, autoSaveFailureFields(error, sessionManager, sessionId));
                 }
             }
             // Add performance summary if profiling is enabled
