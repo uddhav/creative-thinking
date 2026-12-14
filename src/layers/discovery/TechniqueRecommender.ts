@@ -6,7 +6,7 @@
 
 import type { LateralTechnique } from '../../types/index.js';
 import type { TechniqueRecommendation } from '../../types/planning.js';
-import { ALL_LATERAL_TECHNIQUES } from '../../types/index.js';
+import { FEATURED_TECHNIQUES, FILL_ORDER, isFeatured } from '../../techniques/featured.js';
 import type { TechniqueRegistry } from '../../techniques/TechniqueRegistry.js';
 import { TechniqueScorer, type ProblemContext } from './TechniqueScorer.js';
 
@@ -460,7 +460,7 @@ export class TechniqueRecommender {
           // the wrong way. Promoting rather than demoting keeps the full
           // authored order intact (0.92 > 0.88 > 0.85); demoting the runner-up
           // would instead tie it with linguistic_forensics.
-          reasoning: 'Systematic truth verification through established criteria',
+          reasoning: 'Check claims against named evidence and independent sources',
           effectiveness: TECHNIQUE_FIT.DEFINING,
         });
         recommendations.push({
@@ -473,6 +473,19 @@ export class TechniqueRecommender {
           reasoning: 'Prevent confirmation bias through systematic comparison',
           effectiveness: TECHNIQUE_FIT.PRIMARY,
         });
+        // v3.2.0: the two arms above leave the featured list, so a validation
+        // call keeps two featured critique techniques beside competing
+        // hypotheses instead of a generic top-up.
+        recommendations.push({
+          technique: 'steelman_red_team',
+          reasoning: 'Build the strongest case that the claim is false',
+          effectiveness: TECHNIQUE_FIT.STRONG,
+        });
+        recommendations.push({
+          technique: 'cognitive_bias_audit',
+          reasoning: 'Check how the evidence was read for confirmation bias',
+          effectiveness: TECHNIQUE_FIT.SOLID,
+        });
         break;
 
       case 'decision':
@@ -484,9 +497,9 @@ export class TechniqueRecommender {
           effectiveness: TECHNIQUE_FIT.PRIMARY,
         });
         recommendations.push({
-          technique: 'criteria_based_analysis',
-          reasoning: 'Structured assessment with confidence scoring',
-          effectiveness: TECHNIQUE_FIT.STRONG,
+          technique: 'steelman_red_team',
+          reasoning: 'Build the strongest case against the leading option before committing',
+          effectiveness: TECHNIQUE_FIT.PRIMARY,
         });
         recommendations.push({
           technique: 'six_hats',
@@ -748,6 +761,35 @@ export class TechniqueRecommender {
       }
     }
 
+    // Since v3.2.0 discovery recommends from the 10 featured techniques only
+    // (src/techniques/featured.ts). The category switch above still names
+    // the other 22 for its own reasons; they leave the candidate set here,
+    // before scoring, so no later step can rank one back in. Every technique
+    // stays valid by name in plan_thinking_session.
+    for (let i = recommendations.length - 1; i >= 0; i--) {
+      if (!isFeatured(recommendations[i].technique)) recommendations.splice(i, 1);
+    }
+
+    // A category whose picks were all unlisted would now return almost
+    // nothing. Top the set up to the tier's minimum from FILL_ORDER, at a
+    // weak base fit, so the scorer, and not this fill, decides where they
+    // rank.
+    const minRecommendations = (
+      this.RECOMMENDATION_LIMITS[complexity] || this.RECOMMENDATION_LIMITS.medium
+    ).min;
+    if (recommendations.length < minRecommendations) {
+      const present = new Set(recommendations.map(r => r.technique));
+      for (const technique of FILL_ORDER) {
+        if (recommendations.length >= minRecommendations) break;
+        if (present.has(technique)) continue;
+        recommendations.push({
+          technique,
+          reasoning: 'Featured general-purpose technique',
+          effectiveness: TECHNIQUE_FIT.WEAK,
+        });
+      }
+    }
+
     // Crux and persona biases combine by per-technique MAX (two agreeing
     // sub-1 signals must not multiply into weaker steering than either alone),
     // then the single 70/30 blend applies.
@@ -989,9 +1031,9 @@ export class TechniqueRecommender {
     techniqueRegistry: TechniqueRegistry,
     seed: string
   ): { technique: LateralTechnique; reasoning: string; effectiveness: number } | null {
-    // Use the single source of truth for all techniques
-    // This ensures we always include all available techniques
-    const availableTechniques = ALL_LATERAL_TECHNIQUES.filter(
+    // Wildcards draw from the featured list too: an unlisted technique must
+    // not come back in through the side door.
+    const availableTechniques = FEATURED_TECHNIQUES.filter(
       t => !excludeTechniques.has(t) && techniqueRegistry.isValidTechnique(t)
     );
 

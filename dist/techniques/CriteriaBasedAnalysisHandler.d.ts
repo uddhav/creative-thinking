@@ -1,8 +1,13 @@
 /**
  * Criteria-Based Analysis technique handler
  *
- * A 5-step technique for evaluating authenticity and validity
- * based on established criteria from deception detection research
+ * A 5-step technique for checking a claim, document or proposal against its
+ * evidence: named sources, independent corroboration, missing records and
+ * alternate explanations.
+ *
+ * It does not score a person's credibility from wording or style. Cue-based
+ * credibility scoring has weak support outside controlled testimony studies,
+ * and a false accusation costs more than a request for corroboration.
  */
 import { BaseTechniqueHandler, type TechniqueInfo, type StepInfo } from './types.js';
 export declare class CriteriaBasedAnalysisHandler extends BaseTechniqueHandler {

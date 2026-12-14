@@ -100,7 +100,17 @@ function pairCalls(entries) {
  * present on the plan call AND on every step that follows it, so it is the
  * stable key; sessionId is the fallback for a step whose plan is not in the
  * same log.
+ *
+ * discover_techniques runs before a plan exists, so it carries neither key.
+ * It used to land in an "(unattributed)" bucket that counted as a session of
+ * its own: the first two Phase 1 runs (Dec 13 2026) reported 3 sessions. It
+ * is counted under `discoverCalls` and kept out of the session count. Any
+ * other call with no key still goes to "(unattributed)", so it stays visible.
  */
+function isDiscoverCall(pair) {
+  return pair.call.tool === 'discover_techniques';
+}
+
 function sessionKeyOf(pair) {
   const a = pair.call.arguments || {};
   const r = pair.result || {};
@@ -111,6 +121,7 @@ const stats = {
   logs: files.length,
   calls: 0,
   callsWithoutResult: 0,
+  discoverCalls: 0,
   sessions: 0,
   findingsEmitted: 0,
   stepsCarryingFindings: 0,
@@ -131,6 +142,10 @@ for (const file of files) {
   for (const pair of pairCalls(readEntries(file))) {
     stats.calls++;
     if (!pair.result) stats.callsWithoutResult++;
+    if (isDiscoverCall(pair)) {
+      stats.discoverCalls++;
+      continue;
+    }
     const key = sessionKeyOf(pair);
     if (!sessions.has(key)) sessions.set(key, []);
     sessions.get(key).push(pair);
@@ -204,6 +219,11 @@ process.stdout.write(`calls                : ${stats.calls}` + '\n');
 if (stats.callsWithoutResult > 0) {
   process.stdout.write(
     `  without a result   : ${stats.callsWithoutResult}  (pre-result-line logs, or the server died mid-call)\n`
+  );
+}
+if (stats.discoverCalls > 0) {
+  process.stdout.write(
+    `  discover calls     : ${stats.discoverCalls}  (before any plan, so in no session)\n`
   );
 }
 process.stdout.write(`sessions             : ${stats.sessions}` + '\n');

@@ -1,0 +1,12 @@
+{"kind":"call","tool":"discover_techniques","arguments":{"problem":"Pick a name for a weekend side project"}}
+{"kind":"result","tool":"discover_techniques","isError":false}
+{"kind":"call","tool":"plan_thinking_session","arguments":{"problem":"Pick a name for a weekend side project","techniques":["scamper"]}}
+{"kind":"result","tool":"plan_thinking_session","isError":false,"planId":"plan_cccccccc-3333-4333-8333-cccccccccccc"}
+{"kind":"call","tool":"execute_thinking_step","arguments":{"planId":"plan_cccccccc-3333-4333-8333-cccccccccccc","technique":"scamper","currentStep":1,"totalSteps":8,"output":"Substitute the obvious word.","nextStepNeeded":true}}
+{"kind":"result","tool":"execute_thinking_step","isError":false,"planId":"plan_cccccccc-3333-4333-8333-cccccccccccc","sessionId":"session_cccccccc-3333-4333-8333-cccccccccccc","currentStep":1,"technique":"scamper"}
+{"kind":"call","tool":"discover_techniques","arguments":{"problem":"Choose between two laptops"}}
+{"kind":"result","tool":"discover_techniques","isError":false}
+{"kind":"call","tool":"plan_thinking_session","arguments":{"problem":"Choose between two laptops","techniques":["competing_hypotheses"]}}
+{"kind":"result","tool":"plan_thinking_session","isError":false,"planId":"plan_dddddddd-4444-4444-8444-dddddddddddd"}
+{"kind":"call","tool":"execute_thinking_step","arguments":{"planId":"plan_dddddddd-4444-4444-8444-dddddddddddd","technique":"competing_hypotheses","currentStep":1,"totalSteps":8,"output":"Two explanations for the price gap.","nextStepNeeded":true}}
+{"kind":"result","tool":"execute_thinking_step","isError":false,"planId":"plan_dddddddd-4444-4444-8444-dddddddddddd","sessionId":"session_dddddddd-4444-4444-8444-dddddddddddd","currentStep":1,"technique":"competing_hypotheses"}

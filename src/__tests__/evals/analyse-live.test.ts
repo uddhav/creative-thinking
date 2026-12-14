@@ -32,6 +32,7 @@ const fixture = path.join(repoRoot, 'evals/replay/live-logs/delta-sample.jsonl')
 
 interface Report {
   calls: number;
+  discoverCalls: number;
   sessions: number;
   findingsEmitted: number;
   stepsCarryingFindings: number;
@@ -42,11 +43,14 @@ interface Report {
   byGate: Record<string, { addressed: number; ignored: number; endedSession: number }>;
 }
 
-function run(): Report {
+function run(log: string = fixture): Report {
   return JSON.parse(
-    execFileSync('node', [analyser, '--json', fixture], { encoding: 'utf8' })
+    execFileSync('node', [analyser, '--json', log], { encoding: 'utf8' })
   ) as Report;
 }
+
+// Two runs, each opened by a discover_techniques call that carries no planId.
+const discoverFixture = path.join(repoRoot, 'evals/replay/live-logs/discover-sample.jsonl');
 
 describe('the live-log analyser measures the resubmission delta', () => {
   it('separates a caller who addressed a finding from one who did not', () => {
@@ -82,5 +86,15 @@ describe('the live-log analyser measures the resubmission delta', () => {
     // 2 plans + 4 steps. If the parser silently dropped result lines as calls,
     // or dropped calls whose result had no findings, this would move.
     expect(run().calls).toBe(6);
+  });
+
+  it('keeps discover calls out of the session count', () => {
+    // discover_techniques runs before any plan exists, so it has no planId.
+    // It used to fall into an "(unattributed)" bucket that counted as a third
+    // session beside two real runs.
+    const report = run(discoverFixture);
+    expect(report.sessions).toBe(2);
+    expect(report.discoverCalls).toBe(2);
+    expect(report.calls).toBe(6);
   });
 });

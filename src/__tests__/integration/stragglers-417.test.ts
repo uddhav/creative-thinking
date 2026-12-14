@@ -75,7 +75,9 @@ describe('the five stragglers (#417)', () => {
     const result = await client.callTool('discover_techniques', { problem: PROBLEM });
     const d = parse<Discover>(result);
     const recommended = d.nextStepGuidance?.suggestedParameters?.techniques ?? [];
-    expect(recommended.length).toBeGreaterThanOrEqual(4);
+    // 3 since v3.2.0 lists 10 techniques; still enough that a reasoning or
+    // workflow which names only the first one fails.
+    expect(recommended.length).toBeGreaterThanOrEqual(3);
     for (const t of recommended) {
       expect(d.reasoning, `reasoning omits ${t}`).toContain(t);
       expect(d.suggestedWorkflow, `suggestedWorkflow omits ${t}`).toContain(t);

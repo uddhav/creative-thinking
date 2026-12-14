@@ -3,6 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import { isFeatured } from '../techniques/featured.js';
 import { LateralThinkingServer } from '../index.js';
 import type {
   ExecuteThinkingStepInput,
@@ -115,7 +116,7 @@ describe('Collective Intelligence Orchestration', () => {
   }
 
   describe('Discovery Phase', () => {
-    it('should recommend Collective Intelligence for multi-stakeholder problems', () => {
+    it('discovery no longer lists Collective Intelligence for multi-stakeholder problems', () => {
       const input: DiscoverTechniquesInput = {
         problem:
           'Bring together diverse stakeholder perspectives to solve urban planning challenge',
@@ -126,21 +127,23 @@ describe('Collective Intelligence Orchestration', () => {
       expect(result.isError).toBeFalsy();
       const response = JSON.parse(result.content[0]?.text || '{}') as DiscoveryResponse;
 
-      // Test behavior: Should recommend appropriate techniques for stakeholder/organizational problems
-      const relevantTechniques = ['collective_intel', 'cultural_integration', 'organizational'];
-      const hasRelevantRecommendation = response.recommendations.some(
-        r =>
-          relevantTechniques.includes(r.technique) ||
-          r.reasoning.toLowerCase().includes('diverse') ||
-          r.reasoning.toLowerCase().includes('stakeholder')
-      );
-      expect(hasRelevantRecommendation).toBeTruthy();
+      // Unlisted since v3.2.0 (src/techniques/featured.ts): discovery recommends
+
+      // featured techniques only, and collective_intel stays callable by name (see the
+
+      // planning tests in this file).
+
+      const recommended = response.recommendations.map(r => r.technique as LateralTechnique);
+
+      expect(recommended).not.toContain('collective_intel');
+
+      expect(recommended.every(isFeatured)).toBe(true);
       // Should have high effectiveness for organizational problems
       const topRec = response.recommendations[0];
       expect(topRec?.effectiveness).toBeGreaterThan(0.7);
     });
 
-    it('should recommend Collective Intelligence for knowledge synthesis problems', () => {
+    it('discovery no longer lists Collective Intelligence for knowledge synthesis problems', () => {
       const input: DiscoverTechniquesInput = {
         problem: 'Synthesize collective wisdom from multiple research teams on climate solutions',
         context: 'Need to aggregate distributed knowledge and find emergent patterns',
@@ -150,22 +153,20 @@ describe('Collective Intelligence Orchestration', () => {
       expect(result.isError).toBeFalsy();
       const response = JSON.parse(result.content[0]?.text || '{}') as DiscoveryResponse;
 
-      // Test behavior: Knowledge synthesis is an organizational/collaborative problem
-      const validCategories = ['organizational', 'strategic', 'general'];
-      expect(validCategories).toContain(response.problemCategory);
+      // Unlisted since v3.2.0 (src/techniques/featured.ts): discovery recommends
 
-      // Should recommend techniques suitable for synthesis
-      const synthesisTechniques = ['collective_intel', 'meta_learning', 'cultural_integration'];
-      const hasSynthesisRecommendation = response.recommendations.some(
-        r =>
-          synthesisTechniques.includes(r.technique) ||
-          r.reasoning.toLowerCase().includes('synthesis') ||
-          r.reasoning.toLowerCase().includes('wisdom')
-      );
-      expect(hasSynthesisRecommendation).toBeTruthy();
+      // featured techniques only, and collective_intel stays callable by name (see the
+
+      // planning tests in this file).
+
+      const recommended = response.recommendations.map(r => r.technique as LateralTechnique);
+
+      expect(recommended).not.toContain('collective_intel');
+
+      expect(recommended.every(isFeatured)).toBe(true);
     });
 
-    it('should recognize crowdsourcing and collaborative keywords', () => {
+    it('collaborative keywords no longer list Collective Intelligence', () => {
       const keywords = [
         'wisdom of crowds',
         'bring together ideas',
@@ -185,20 +186,12 @@ describe('Collective Intelligence Orchestration', () => {
         expect(result.isError).toBeFalsy();
         const response = JSON.parse(result.content[0]?.text || '{}') as DiscoveryResponse;
 
-        // Test behavior: Should recommend techniques suitable for collaborative/organizational problems
-        // The exact technique depends on NLP analysis, not keywords
-        const organizationalTechniques = [
-          'collective_intel',
-          'cultural_integration',
-          'temporal_work',
-        ];
-        const hasRelevantRecommendation = response.recommendations.some(
-          r =>
-            organizationalTechniques.includes(r.technique) ||
-            r.reasoning.toLowerCase().includes('collective') ||
-            r.reasoning.toLowerCase().includes('collaboration')
-        );
-        expect(hasRelevantRecommendation).toBeTruthy();
+        // Unlisted since v3.2.0 (src/techniques/featured.ts): discovery
+        // recommends featured techniques only, and collective_intel stays
+        // callable by name (see the planning tests in this file).
+        const recommended = response.recommendations.map(r => r.technique as LateralTechnique);
+        expect(recommended, keyword).not.toContain('collective_intel');
+        expect(recommended.every(isFeatured), keyword).toBe(true);
       }
     });
   });

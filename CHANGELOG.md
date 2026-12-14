@@ -1,3 +1,30 @@
+## [v3.2.0] - 2026-12-13
+
+### Changes from PR #539
+
+- fix(persistence): versioned session writes and deletion markers for stores shared by two servers
+  - Two servers sharing one store (Postgres, or one `PERSISTENCE_PATH`) no longer lose an
+    acknowledged step, and a deleted session stays deleted.
+  - A save that loses a race to another server now returns `autoSaveStatus: "conflict"` and asks the
+    client to resend the step. Before, it overwrote the other server's step.
+  - Postgres gains a `creative_session_deletions` table, created at startup. Deletion markers are
+    kept 7 days. Sessions saved by v3.1.x load and resume unchanged; no migration.
+  - Fixes a startup hang when two instances set up the Postgres schema at once.
+  - CI runs the Postgres store tests. TLA+ specs and TLC results are in `specs/tla/`.
+
+### Changes from PR #537
+
+- feat: v3.2.0 — 10 featured techniques, enforced Steelman gates, no credibility scoring
+  - Clients in strict step order (`STEP_ORDER_ENFORCEMENT=strict` or a plan with
+    `strictness: 'enforcing'`): Steelman Red Team steps 3 and 6 now need `opposingHolders` and
+    `decisiveFindings`, or the call is refused with `E211`. The default advisory mode only flags it.
+  - The keyword ruin verdict (`ruinAssessment`) is off by default; `RUIN_RISK_VERDICT=on` restores
+    it.
+
+### Changes from PR #535
+
+- fix: lead decision, evaluation and risk routes with critique techniques
+
 ## [v3.1.1] - 2026-11-24
 
 ### Changes from PR #525
