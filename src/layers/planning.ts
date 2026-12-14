@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { lookupSequenceRow } from './planning/techniqueSequenceTable.js';
 import type { SequenceAdvice } from '../types/planning.js';
 import type {
+  ExecutionMode,
   PlanThinkingSessionInput,
   PlanThinkingSessionOutput,
   ThinkingStep,
@@ -175,7 +176,9 @@ export function planThinkingSession(
 
   // Create integration strategy for multi-technique sessions
   const integrationStrategy =
-    techniques.length > 1 ? createIntegrationStrategy(techniques, timeframe) : undefined;
+    techniques.length > 1
+      ? createIntegrationStrategy(techniques, timeframe, executionMode)
+      : undefined;
 
   // Generate success metrics
   const successMetrics = generateSuccessMetrics(objectives, timeframe);
@@ -531,12 +534,24 @@ function getIntegrationPoints(
   return points.length > 0 ? points : undefined;
 }
 
+/**
+ * How the plan's techniques fit together.
+ *
+ * The approach follows the caller's executionMode, the same field the plan
+ * returns and the execution graph is built for. It used to follow timeframe
+ * alone, so the default thorough plan with executionMode 'parallel' answered
+ * "sequential" one field away from "parallel" (seen in the first Phase 1
+ * sessions, Dec 13 2026). Timeframe decides only when the caller left the
+ * choice to the server ('auto').
+ */
 function createIntegrationStrategy(
   techniques: string[],
-  timeframe: string
+  timeframe: string,
+  executionMode: ExecutionMode
 ): PlanThinkingSessionOutput['integrationStrategy'] {
-  // For quick sessions, run techniques in parallel
-  if (timeframe === 'quick') {
+  const parallel =
+    executionMode === 'parallel' || (executionMode === 'auto' && timeframe === 'quick');
+  if (parallel) {
     return {
       approach: 'parallel',
       syncPoints: [1, Math.ceil(techniques.length / 2), techniques.length],
@@ -936,6 +951,50 @@ function getSuccessCriteriaForStep(technique: string, step: number): string[] | 
 }
 
 /**
+ * What each technique is in the plan for, one phrase each.
+ *
+ * Typed over every technique so a new one cannot ship without a phrase. Before
+ * v3.3.0 this listed 14 of 32 and fell back to "creative exploration", so the
+ * critique techniques discovery now leads with (steelman_red_team,
+ * competing_hypotheses, cognitive_bias_audit) were described as the opposite
+ * of what they do (seen in the first Phase 1 sessions, Dec 13 2026).
+ */
+const TECHNIQUE_REASONS: Record<LateralTechnique, string> = {
+  six_hats: 'systematic exploration from multiple perspectives',
+  po: 'provocative thinking to break conventional boundaries',
+  random_entry: 'lateral connections through unexpected stimuli',
+  scamper: 'structured modifications with path dependency awareness',
+  concept_extraction: 'learning from successful patterns',
+  yes_and: 'collaborative building on ideas',
+  design_thinking: 'human-centered problem solving',
+  triz: 'contradiction resolution through inventive principles',
+  neural_state: 'cognitive optimization for creative thinking',
+  temporal_work: 'time-aware design with flexibility',
+  collective_intel: 'wisdom synthesis from multiple sources',
+  disney_method: 'moving ideas through dreamer, realist and critic roles',
+  nine_windows: 'mapping the problem across time and system levels',
+  quantum_superposition: 'holding contradictory options open before committing',
+  temporal_creativity: 'learning from decision history and timing',
+  paradoxical_problem: 'transcending contradictions through path analysis',
+  meta_learning: 'learning from patterns across techniques',
+  biomimetic_path: 'borrowing strategies from biological systems',
+  first_principles: 'rebuilding from fundamental truths',
+  cultural_integration: 'culturally adaptive solutions',
+  neuro_computational: 'hybrid neural-computational creativity generation',
+  criteria_based_analysis: 'checking a claim against its evidence',
+  linguistic_forensics: 'reading communication patterns for hidden signals',
+  competing_hypotheses: 'testing rival explanations against the evidence',
+  reverse_benchmarking: 'finding where every competitor falls short',
+  context_reframing: 'changing the decision context instead of persuading',
+  perception_optimization: 'raising perceived value beyond what metrics show',
+  anecdotal_signal: 'reading outlier stories as early signals',
+  cognitive_bias_audit: 'auditing the decision for named cognitive biases',
+  latticework: 'checking the problem against several mental models',
+  keeper_test: 'deciding whether to keep or drop what is under review',
+  steelman_red_team: 'building the strongest opposing case and attacking the plan',
+};
+
+/**
  * Generate technique rationale for memory context
  */
 function generateTechniqueRationale(
@@ -943,24 +1002,7 @@ function generateTechniqueRationale(
   problem: string,
   constraints?: string[]
 ): string {
-  const techniqueReasons: Record<string, string> = {
-    six_hats: 'systematic exploration from multiple perspectives',
-    po: 'provocative thinking to break conventional boundaries',
-    random_entry: 'lateral connections through unexpected stimuli',
-    scamper: 'structured modifications with path dependency awareness',
-    concept_extraction: 'learning from successful patterns',
-    yes_and: 'collaborative building on ideas',
-    design_thinking: 'human-centered problem solving',
-    triz: 'contradiction resolution through inventive principles',
-    neural_state: 'cognitive optimization for creative thinking',
-    temporal_work: 'time-aware design with flexibility',
-    cultural_integration: 'culturally adaptive solutions',
-    collective_intel: 'wisdom synthesis from multiple sources',
-    paradoxical_problem: 'transcending contradictions through path analysis',
-    neuro_computational: 'hybrid neural-computational creativity generation',
-  };
-
-  const reasons = techniques.map(t => techniqueReasons[t] || 'creative exploration').join(', ');
+  const reasons = techniques.map(t => TECHNIQUE_REASONS[t as LateralTechnique] ?? t).join(', ');
   const constraintText =
     constraints && constraints.length > 0
       ? ` while respecting ${constraints.length} constraint${constraints.length > 1 ? 's' : ''}`
