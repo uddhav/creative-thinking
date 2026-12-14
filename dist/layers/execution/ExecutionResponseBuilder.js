@@ -1046,9 +1046,9 @@ export class ExecutionResponseBuilder {
         cognitive_bias_audit: [],
         latticework: [],
         keeper_test: [],
-        // failureModes is the field the step-5 advisory gate reads; a gated field
-        // must also be echoed, or the caller can never see what the gate saw.
-        steelman_red_team: ['failureModes'],
+        // Each field here is one a steelman gate reads (step 3, 5 and 6); a gated
+        // field must also be echoed, or the caller can never see what the gate saw.
+        steelman_red_team: ['decisiveFindings', 'failureModes', 'opposingHolders'],
     };
     extractTechniqueSpecificFields(input) {
         const fields = {};

@@ -3,6 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import { isFeatured } from '../techniques/featured.js';
 import { LateralThinkingServer } from '../index.js';
 import type {
   ExecuteThinkingStepInput,
@@ -113,7 +114,7 @@ describe('Cross-Cultural Integration', () => {
   }
 
   describe('Discovery Phase', () => {
-    it('should recommend Cross-Cultural for global and diverse perspective problems', () => {
+    it('discovery no longer lists Cross-Cultural for global and diverse perspective problems', () => {
       const input: DiscoverTechniquesInput = {
         problem: 'Design a global product that resonates across cultures',
         context: 'Need to create something that works in Eastern and Western markets',
@@ -123,23 +124,24 @@ describe('Cross-Cultural Integration', () => {
       expect(result.isError).toBeFalsy();
       const response = JSON.parse(result.content[0]?.text || '{}') as DiscoveryResponse;
 
-      // Test behavior: Should recommend techniques suitable for global/cultural challenges
-      const culturalTechniques = ['cultural_integration', 'collective_intel', 'design_thinking'];
-      const hasCulturalRecommendation = response.recommendations.some(
-        r =>
-          culturalTechniques.includes(r.technique) ||
-          r.reasoning.toLowerCase().includes('cultural') ||
-          r.reasoning.toLowerCase().includes('global') ||
-          r.reasoning.toLowerCase().includes('diverse')
-      );
-      expect(hasCulturalRecommendation).toBeTruthy();
+      // Unlisted since v3.2.0 (src/techniques/featured.ts): discovery recommends
+
+      // featured techniques only, and cultural_integration stays callable by name (see the
+
+      // planning tests in this file).
+
+      const recommended = response.recommendations.map(r => r.technique as LateralTechnique);
+
+      expect(recommended).not.toContain('cultural_integration');
+
+      expect(recommended.every(isFeatured)).toBe(true);
 
       // Should have high effectiveness for cultural problems
       const topRecs = response.recommendations.slice(0, 3);
       expect(topRecs.some(r => r.effectiveness > 0.7)).toBeTruthy();
     });
 
-    it('should recommend Cross-Cultural for inclusive innovation challenges', () => {
+    it('discovery no longer lists Cross-Cultural for inclusive innovation challenges', () => {
       const input: DiscoverTechniquesInput = {
         problem: 'Create an inclusive global solution that honors diverse cultural perspectives',
         context: 'Working with multicultural team and diverse user base across cultures',
@@ -149,21 +151,17 @@ describe('Cross-Cultural Integration', () => {
       expect(result.isError).toBeFalsy();
       const response = JSON.parse(result.content[0]?.text || '{}') as DiscoveryResponse;
 
-      // Test behavior: Inclusive innovation is a cultural/organizational challenge
-      const inclusiveTechniques = [
-        'cultural_integration',
-        'collective_intel',
-        'design_thinking',
-        'yes_and',
-      ];
-      const hasInclusiveRecommendation = response.recommendations.some(
-        r =>
-          inclusiveTechniques.includes(r.technique) ||
-          r.reasoning.toLowerCase().includes('inclusive') ||
-          r.reasoning.toLowerCase().includes('cultural') ||
-          r.reasoning.toLowerCase().includes('perspective')
-      );
-      expect(hasInclusiveRecommendation).toBeTruthy();
+      // Unlisted since v3.2.0 (src/techniques/featured.ts): discovery recommends
+
+      // featured techniques only, and cultural_integration stays callable by name (see the
+
+      // planning tests in this file).
+
+      const recommended = response.recommendations.map(r => r.technique as LateralTechnique);
+
+      expect(recommended).not.toContain('cultural_integration');
+
+      expect(recommended.every(isFeatured)).toBe(true);
     });
   });
 

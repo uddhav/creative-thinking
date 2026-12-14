@@ -9,7 +9,7 @@ import { CRUX_VALUES } from '../types/planning.js';
 export const DISCOVER_TECHNIQUES_TOOL: Tool = {
   name: 'discover_techniques',
   description:
-    'STEP 1 of 3: Analyzes a problem and recommends appropriate lateral thinking techniques. This is the FIRST tool you must call when starting any creative thinking session. Returns recommendations and available techniques that can be used in the next step. MANDATORY PARAMETER: You MUST provide the "problem" parameter as a string describing the challenge to solve. DO NOT call this with an empty object {}. Example: {"problem": "How to improve team communication"}. Valid techniques: six_hats, po, random_entry, scamper, concept_extraction, yes_and, design_thinking, triz, neural_state, temporal_work, cultural_integration, collective_intel, disney_method, nine_windows, quantum_superposition, temporal_creativity, paradoxical_problem, meta_learning, biomimetic_path, first_principles, neuro_computational, criteria_based_analysis, linguistic_forensics, competing_hypotheses, reverse_benchmarking, context_reframing, perception_optimization, anecdotal_signal, cognitive_bias_audit, latticework, keeper_test, steelman_red_team.',
+    'STEP 1 of 3: Analyzes a problem and recommends appropriate lateral thinking techniques. This is the FIRST tool you must call when starting any creative thinking session. Returns recommendations and available techniques that can be used in the next step. MANDATORY PARAMETER: You MUST provide the "problem" parameter as a string describing the challenge to solve. DO NOT call this with an empty object {}. Example: {"problem": "How to improve team communication"}. Recommendations come from 10 featured techniques (steelman_red_team, competing_hypotheses, keeper_test, cognitive_bias_audit, six_hats, triz, po, random_entry, scamper, quantum_superposition) and read as options to pick from; the other 22 stay valid by name, and plan_thinking_session warns when a plan names one. Valid techniques: six_hats, po, random_entry, scamper, concept_extraction, yes_and, design_thinking, triz, neural_state, temporal_work, cultural_integration, collective_intel, disney_method, nine_windows, quantum_superposition, temporal_creativity, paradoxical_problem, meta_learning, biomimetic_path, first_principles, neuro_computational, criteria_based_analysis, linguistic_forensics, competing_hypotheses, reverse_benchmarking, context_reframing, perception_optimization, anecdotal_signal, cognitive_bias_audit, latticework, keeper_test, steelman_red_team.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -145,7 +145,9 @@ export const PLAN_THINKING_SESSION_TOOL: Tool = {
           "out-of-order step. 'enforcing' refuses an out-of-order step, a contradictory " +
           'numbering pairing, or an unassigned stimulus/provocation with E211 and records ' +
           'nothing; so does the process-level STEP_ORDER_ENFORCEMENT=strict, which a plan ' +
-          'cannot opt out of. Field-presence gates stay advisory under both.',
+          'cannot opt out of. Field-presence gates stay advisory under both, except the two ' +
+          'steelman_red_team gates (opposingHolders at step 3, decisiveFindings at step 6), ' +
+          'which enforcing refuses with E211.',
       },
       executionMode: {
         type: 'string',
@@ -903,6 +905,25 @@ export const EXECUTE_THINKING_STEP_TOOL: Tool = {
         description:
           'Ways the idea under examination can fail. Counted in the session risk metrics.',
       },
+      opposingHolders: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'steelman_red_team step 3 (Ideological Turing Test). The specific people or groups ' +
+          'who actually hold the opposing view, e.g. a named colleague, competitor, team or ' +
+          'author. Missing at step 3 draws an advisory finding; under strict order it refuses ' +
+          'the step with E211.',
+      },
+      decisiveFindings: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'steelman_red_team step 6 (Independence and Consequence Check). Each finding from ' +
+          'step 5 that, if true, changes the decision, with who has the standing to make the ' +
+          'change. If no finding could, send one entry that says so and why the target is ' +
+          'robust. Missing at step 6 draws an advisory finding; under strict order it refuses ' +
+          'the step with E211.',
+      },
       mitigations: {
         type: 'array',
         items: { type: 'string' },
@@ -946,7 +967,7 @@ export const EXECUTE_THINKING_STEP_TOOL: Tool = {
         type: 'string',
         enum: ['minimal', 'full'],
         description:
-          "Response size control. 'minimal' keeps the step acknowledgment (ids, counters, progress), steering (nextStepGuidance; under completionMetadata the per-technique techniqueStatuses with their skippedSteps, plus skippedTechniques and completionWarnings when any exist), and every verdict the server reached about THIS step: flexibility, ergodicity metrics, early warnings, escape recommendations, reflexivity warnings, option generation, the ruin verdict, and on scamper steps pathImpact (the server's reversibility judgment, with its per-step reversible flag) — plus newInsights (only this step's additions) and fieldsRecorded (the names of the technique fields the server read). It drops two kinds of field: echoes of your own input (problem, output, technique field values), and cumulative re-sends of what earlier steps already delivered (the full insights list, and modificationHistory — server-built, not an echo, but a re-send of every prior step's pathImpact). The final step's completion summary is always full; memory decoration (the suggestive outputs) is off under minimal on every step. Blocked and error responses have their own compact shapes and are unaffected by this setting. Default: 'minimal' since 3.0.0; 'full' (or RESPONSE_VERBOSITY=full) restores the pre-3.0 shape.",
+          "Response size control. 'minimal' keeps the step acknowledgment (ids, counters, progress), steering (nextStepGuidance; under completionMetadata the per-technique techniqueStatuses with their skippedSteps, plus skippedTechniques and completionWarnings when any exist), and every verdict the server reached about THIS step: flexibility, ergodicity metrics, early warnings, escape recommendations, reflexivity warnings, option generation, the ruin verdict (only when the operator sets RUIN_RISK_VERDICT=on), and on scamper steps pathImpact (the server's reversibility judgment, with its per-step reversible flag) — plus newInsights (only this step's additions) and fieldsRecorded (the names of the technique fields the server read). It drops two kinds of field: echoes of your own input (problem, output, technique field values), and cumulative re-sends of what earlier steps already delivered (the full insights list, and modificationHistory — server-built, not an echo, but a re-send of every prior step's pathImpact). The final step's completion summary is always full; memory decoration (the suggestive outputs) is off under minimal on every step. Blocked and error responses have their own compact shapes and are unaffected by this setting. Default: 'minimal' since 3.0.0; 'full' (or RESPONSE_VERBOSITY=full) restores the pre-3.0 shape.",
       },
       stepReversibility: {
         type: 'object',

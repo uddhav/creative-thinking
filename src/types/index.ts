@@ -172,6 +172,18 @@ export interface SessionData {
   name?: string;
   pathMemory?: PathMemory;
   /**
+   * The stored record's version when this copy was loaded or last saved.
+   * Absent on a session that has never touched the store, which saves as a
+   * new record. Per-process bookkeeping, never written into the record.
+   */
+  persistedVersion?: number;
+  /**
+   * Which life of this session id this copy belongs to (see
+   * `SessionState.incarnation`). Set on first save, or from the record on
+   * load; written into the record.
+   */
+  incarnation?: number;
+  /**
    * Per-process. Never persisted (the session file carries `pathMemory`, from
    * which load rebuilds the manager) and never exported. Its subsystems'
    * learning slots have no production writer: the escape protocols have no
@@ -279,6 +291,12 @@ export interface ExecuteThinkingStepInput {
   inventivePrinciples?: string[];
   viaNegativaRemovals?: string[];
   minimalSolution?: string;
+
+  // Steelman Red Team gate fields (v3.2.0). Step 3: the named people or
+  // groups who hold the opposing view. Step 6: the findings that, if true,
+  // change the decision, each with who can make the change.
+  opposingHolders?: string[];
+  decisiveFindings?: string[];
 
   // Unified Framework: Risk/Adversarial fields
   risks?: string[];
@@ -569,6 +587,12 @@ export interface ThinkingOperationData {
   inventivePrinciples?: string[];
   viaNegativaRemovals?: string[];
   minimalSolution?: string;
+
+  // Steelman Red Team gate fields (v3.2.0). Step 3: the named people or
+  // groups who hold the opposing view. Step 6: the findings that, if true,
+  // change the decision, each with who can make the change.
+  opposingHolders?: string[];
+  decisiveFindings?: string[];
 
   // Unified Framework: Risk/Adversarial fields
   risks?: string[];
