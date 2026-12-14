@@ -117,6 +117,14 @@ describe('PerceptionOptimizationHandler', () => {
       expect(guidance).toContain('weed with an advertising budget');
     });
 
+    it('makes no unsourced claim about perception ROI', () => {
+      // v3.2.0 removed "Often 10-100x higher than traditional ROI": no source
+      // backed the figure, and the guidance presented it as fact.
+      const guidance = handler.getStepGuidance(5, problem);
+      expect(guidance).toContain('Perception ROI');
+      expect(guidance).not.toMatch(/10-100x|higher than traditional ROI/);
+    });
+
     it('should provide guidance for step 5 - Perception Activation', () => {
       const guidance = handler.getStepGuidance(5, problem);
       expect(guidance).toContain('Perception Activation');

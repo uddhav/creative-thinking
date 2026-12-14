@@ -265,6 +265,13 @@ describe('the fields nothing was reading do arrive', () => {
         return (first as { type: 'text'; text: string }).text;
       };
 
+      // The dismissal tracker behind this prompt is fed by the keyword ruin
+      // verdict, opt-in since v3.2.0, so this test runs its own server with it on.
+      const client = new MCPClientTestHelper();
+      await client.connect({
+        env: { ...(process.env as Record<string, string>), RUIN_RISK_VERDICT: 'on' },
+      });
+
       const plan = JSON.parse(
         textOf(
           await client.callTool('plan_thinking_session', {
@@ -303,6 +310,8 @@ describe('the fields nothing was reading do arrive', () => {
         sessionId = (data.sessionId as string) ?? sessionId;
         if (data.reflectionRequired !== undefined) reflection = data.reflectionRequired;
       }
+
+      await client.disconnect();
 
       expect(reflection, 'reflectionRequired never reached the caller').toBeDefined();
       // It has to quote back the risks the session itself raised, or it is a

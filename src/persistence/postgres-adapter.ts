@@ -23,6 +23,7 @@ import type { PoolClient } from 'pg';
 import type { PersistenceAdapter } from './adapter.js';
 import type { PlanThinkingSessionOutput } from '../types/planning.js';
 import type {
+  SaveOptions,
   SessionState,
   SessionMetadata,
   ListOptions,
@@ -30,7 +31,34 @@ import type {
   ExportFormat,
   PersistenceConfig,
 } from './types.js';
-import { PersistenceError, PersistenceErrorCode } from './types.js';
+import {
+  DELETION_MARKER_KEEP_MS,
+  LEGACY_INCARNATION,
+  PersistenceError,
+  PersistenceErrorCode,
+  nextVersion,
+  versionConflict,
+} from './types.js';
+
+/** Advisory lock that serialises schema setup across instances ("CTSC"). */
+const SCHEMA_LOCK_KEY = 0x43545343;
+
+/**
+ * First key of the two-key advisory lock taken per session ("CTSL"); the
+ * second is hashtext(id). Two-key locks never collide with the one-key
+ * schema lock. A delete and a first save of the same id take it, so a first
+ * save either lands before the delete or sees its marker.
+ */
+const SESSION_LOCK_SPACE = 0x4354534c;
+
+/**
+ * The record version as SQL. It lives inside the JSONB state, so tables made
+ * by v3 need no migration, and rows written before versioning read as 0.
+ */
+const STORED_VERSION = "COALESCE((creative_sessions.state->>'version')::bigint, 0)";
+
+/** The record's incarnation as SQL; rows from before incarnations read as 0. */
+const STORED_INCARNATION = `COALESCE((creative_sessions.state->>'incarnation')::bigint, ${LEGACY_INCARNATION})`;
 
 /**
  * Database row structure for session metadata
@@ -89,13 +117,32 @@ export class PostgresAdapter implements PersistenceAdapter {
       connectionTimeoutMillis: 10000,
     });
 
-    // Test connection
+    // Test connection, and set up the schema once however many instances start.
+    //
+    // Two instances starting together (a deploy that overlaps revisions, the
+    // CLI beside a server) both ran the DDL below, and Postgres refuses the
+    // second CREATE OR REPLACE FUNCTION with "tuple concurrently updated". The
+    // error skipped client.release(), and pool.end() waits for every client to
+    // come back, so the start hung forever instead of failing and retrying.
+    // Now the DDL runs in one transaction behind an advisory lock, and the
+    // client is always returned.
+    let client: PoolClient | null = null;
     try {
-      const client = await this.pool.connect();
+      client = await this.pool.connect();
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock($1)', [SCHEMA_LOCK_KEY]);
       await this.createTablesIfNeeded(client);
+      await client.query('COMMIT');
       client.release();
+      client = null;
       this.initialized = true;
     } catch (error) {
+      if (client) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        // Passing the error discards the connection instead of pooling it.
+        client.release(error instanceof Error ? error : true);
+        client = null;
+      }
       // Close the pool, or every failed start leaves one behind.
       await this.pool.end().catch(() => undefined);
       this.pool = null;
@@ -195,6 +242,22 @@ export class PostgresAdapter implements PersistenceAdapter {
       CREATE INDEX IF NOT EXISTS idx_plans_updated ON creative_plans(updated_at)
     `);
 
+    // Deletion markers: one row per deleted life of a session id (see
+    // SessionState.incarnation). A new table, so v3 databases gain it on the
+    // next start with no change to existing rows.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS creative_session_deletions (
+        session_id VARCHAR(255) NOT NULL,
+        incarnation BIGINT NOT NULL,
+        deleted_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (session_id, incarnation)
+      )
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_session_deletions_at
+      ON creative_session_deletions(deleted_at)
+    `);
+
     // Auto-update updated_at trigger
     await client.query(`
       CREATE OR REPLACE FUNCTION update_updated_at()
@@ -225,13 +288,17 @@ export class PostgresAdapter implements PersistenceAdapter {
     return this.pool;
   }
 
-  async save(sessionId: string, state: SessionState): Promise<void> {
+  async save(sessionId: string, state: SessionState, options?: SaveOptions): Promise<void> {
     const pool = this.ensureInitialized();
 
+    const expected = options?.expectedVersion;
+    if (expected !== undefined) {
+      state = { ...state, version: options?.newVersion ?? nextVersion(expected) };
+    }
     const metadata = this.extractMetadata(state);
     const expiresAt = this.calculateExpiry();
 
-    const query = `
+    const upsert = `
       INSERT INTO creative_sessions (
         id, name, problem, technique, status,
         state, steps_completed, total_steps,
@@ -259,6 +326,25 @@ export class PostgresAdapter implements PersistenceAdapter {
         expires_at = EXCLUDED.expires_at
     `;
 
+    // A versioned save is one conditional statement, so the check and the
+    // write cannot be split by another writer. Version 0 may create the row or
+    // replace one from before versioning. A higher version may only update a
+    // row still at that version: it never inserts, so a session deleted after
+    // this copy was read stays deleted.
+    const query =
+      expected === undefined
+        ? upsert
+        : expected === 0
+          ? `${upsert} WHERE ${STORED_VERSION} = 0`
+          : `
+      UPDATE creative_sessions SET
+        name = $2, problem = $3, technique = $4, status = $5,
+        state = $6::jsonb, steps_completed = $7, total_steps = $8,
+        insights_count = $9, branches_count = $10, tags = $11::jsonb, metrics = $12::jsonb,
+        completed_at = $13, expires_at = $14
+      WHERE id = $1 AND ${STORED_VERSION} = $15::bigint
+    `;
+
     const values = [
       sessionId,
       state.name || null,
@@ -274,13 +360,50 @@ export class PostgresAdapter implements PersistenceAdapter {
       JSON.stringify(state.metrics || {}),
       metadata.completedAt || null,
       expiresAt,
+      ...(expected ? [expected] : []),
     ];
 
+    let rowCount: number | null | undefined;
     try {
-      await pool.query(query, values);
+      if (expected === 0) {
+        // A first save checks the deletion markers and writes under the
+        // session's lock, so it cannot slip between a delete and its marker.
+        const incarnation = state.incarnation ?? LEGACY_INCARNATION;
+        rowCount = await this.withSessionLock(pool, sessionId, async client => {
+          const marked = await client.query(
+            'SELECT 1 FROM creative_session_deletions WHERE session_id = $1 AND incarnation = $2',
+            [sessionId, incarnation]
+          );
+          if ((marked?.rows?.length ?? 0) > 0) return 0;
+          return (await client.query(query, values))?.rowCount;
+        });
+      } else {
+        rowCount = (await pool.query(query, values))?.rowCount;
+      }
     } catch (error) {
       throw new PersistenceError(
         `Failed to save session ${sessionId}`,
+        PersistenceErrorCode.IO_ERROR,
+        error
+      );
+    }
+    if (expected !== undefined && (rowCount ?? 0) === 0) {
+      throw versionConflict(sessionId, expected, await this.getVersion(sessionId));
+    }
+  }
+
+  async getVersion(sessionId: string): Promise<number | null> {
+    const pool = this.ensureInitialized();
+    try {
+      const result = await pool.query(
+        `SELECT ${STORED_VERSION} AS version FROM creative_sessions WHERE id = $1`,
+        [sessionId]
+      );
+      if (result.rows.length === 0) return null;
+      return Number((result.rows[0] as { version: number | string }).version);
+    } catch (error) {
+      throw new PersistenceError(
+        `Failed to read version of session ${sessionId}`,
         PersistenceErrorCode.IO_ERROR,
         error
       );
@@ -310,14 +433,59 @@ export class PostgresAdapter implements PersistenceAdapter {
     }
   }
 
+  /**
+   * Run `fn` in a transaction holding the session's advisory lock. Rolls back
+   * if `fn` throws, and always returns the client.
+   */
+  private async withSessionLock<T>(
+    pool: pkg.Pool,
+    sessionId: string,
+    fn: (client: PoolClient) => Promise<T>
+  ): Promise<T> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock($1, hashtext($2))', [
+        SESSION_LOCK_SPACE,
+        sessionId,
+      ]);
+      const result = await fn(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async delete(sessionId: string): Promise<boolean> {
     const pool = this.ensureInitialized();
 
-    const query = 'DELETE FROM creative_sessions WHERE id = $1';
-
     try {
-      const result = await pool.query(query, [sessionId]);
-      return (result.rowCount ?? 0) > 0;
+      // The row goes and a marker naming its incarnation comes, in one
+      // transaction under the session's lock. Old markers are pruned on the
+      // way, so the table stays small without a separate job.
+      return await this.withSessionLock(pool, sessionId, async client => {
+        const result = await client.query(
+          `DELETE FROM creative_sessions WHERE id = $1 RETURNING ${STORED_INCARNATION} AS incarnation`,
+          [sessionId]
+        );
+        const rows = (result?.rows ?? []) as { incarnation: number | string }[];
+        if (rows.length > 0) {
+          await client.query(
+            `INSERT INTO creative_session_deletions (session_id, incarnation)
+             VALUES ($1, $2)
+             ON CONFLICT (session_id, incarnation) DO UPDATE SET deleted_at = NOW()`,
+            [sessionId, Number(rows[0].incarnation)]
+          );
+        }
+        await client.query('DELETE FROM creative_session_deletions WHERE deleted_at < $1', [
+          new Date(Date.now() - DELETION_MARKER_KEEP_MS),
+        ]);
+        return (result?.rowCount ?? rows.length) > 0;
+      });
     } catch (error) {
       throw new PersistenceError(
         `Failed to delete session ${sessionId}`,
@@ -606,6 +774,9 @@ export class PostgresAdapter implements PersistenceAdapter {
     try {
       const sessions = await pool.query(sessionsQuery, [olderThan]);
       const plans = await pool.query(plansQuery, [olderThan]);
+      await pool.query('DELETE FROM creative_session_deletions WHERE deleted_at < $1', [
+        new Date(Date.now() - DELETION_MARKER_KEEP_MS),
+      ]);
       return (sessions.rowCount ?? 0) + (plans.rowCount ?? 0);
     } catch (error) {
       throw new PersistenceError(

@@ -22,6 +22,8 @@ vi.mock('fs', () => ({
     unlink: vi.fn(),
     rename: vi.fn(),
     stat: vi.fn(),
+    // The per-session lock file that delete and versioned saves take.
+    open: vi.fn(() => Promise.resolve({ close: () => Promise.resolve() })),
   },
 }));
 
@@ -531,7 +533,10 @@ describe('FilesystemAdapter', () => {
       await adapter.initialize({ adapter: 'filesystem', options: { path: tempDir } });
       const deletedCount = await adapter.deleteBatch(['session1', 'session2', 'session3']);
 
-      expect(fs.unlink).toHaveBeenCalledTimes(6); // 3 sessions * 2 files each
+      const dataUnlinks = vi
+        .mocked(fs.unlink)
+        .mock.calls.filter(([target]) => !String(target).endsWith('.lock'));
+      expect(dataUnlinks).toHaveLength(6); // 3 sessions * 2 files each; lock files aside
       expect(deletedCount).toBe(3);
     });
 

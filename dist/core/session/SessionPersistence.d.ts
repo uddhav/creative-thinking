@@ -81,6 +81,11 @@ export declare class SessionPersistence {
      */
     sweep(olderThan: Date): Promise<number>;
     /**
+     * The stored version of a session, or undefined when the store cannot say
+     * (no adapter, or one without versioning). null means no record.
+     */
+    getStoredVersion(sessionId: string): Promise<number | null | undefined>;
+    /**
      * Get the persistence adapter
      */
     getPersistenceAdapter(): PersistenceAdapter | null;

@@ -50,7 +50,13 @@ describe('session export and file (#415, #416)', () => {
     dir = mkdtempSync(path.join(tmpdir(), 'ct-export-415-'));
     client = new MCPClientTestHelper();
     await client.connect({
-      env: { ...process.env, PERSISTENCE_TYPE: 'filesystem', PERSISTENCE_PATH: dir },
+      env: {
+        ...process.env,
+        PERSISTENCE_TYPE: 'filesystem',
+        PERSISTENCE_PATH: dir,
+        // The ruin verdict is opt-in since v3.2.0; on, so the prompt-strip check runs.
+        RUIN_RISK_VERDICT: 'on',
+      },
     });
   });
 
@@ -114,6 +120,8 @@ describe('session export and file (#415, #416)', () => {
       const ruin = entry.ruinAssessment as { prompt?: unknown } | undefined;
       if (ruin) expect(ruin).not.toHaveProperty('prompt');
     }
+    // With the verdict on, the strip check above is not vacuous.
+    expect(session.history?.some(entry => entry.ruinAssessment)).toBe(true);
     // The session-level copy stays: it is the live assessment, not an echo.
     expect(session).toHaveProperty('riskDiscoveryData');
     // #439: the writer-less ruinScenarios field is gone from that object.

@@ -6,7 +6,17 @@
 import type { SessionData, ThinkingOperationData } from '../../types/index.js';
 import type { PersistenceAdapter } from '../../persistence/adapter.js';
 import type { SessionState, PersistenceConfig } from '../../persistence/types.js';
-import { historyInput, type LateralThinkingInput } from '../../persistence/types.js';
+import {
+  historyInput,
+  isVersionConflict,
+  nextVersion,
+  newIncarnation,
+  LEGACY_INCARNATION,
+  STALE_COPY,
+  PersistenceError as StorePersistenceError,
+  PersistenceErrorCode,
+  type LateralThinkingInput,
+} from '../../persistence/types.js';
 import type { PersistedReflexivity } from '../ReflexivityTracker.js';
 import type { PlanThinkingSessionOutput } from '../../types/planning.js';
 import { createAdapter, getDefaultConfig } from '../../persistence/factory.js';
@@ -109,10 +119,34 @@ export class SessionPersistence {
       );
     }
 
+    if (session.persistedVersion === STALE_COPY) {
+      throw new StorePersistenceError(
+        `Session ${sessionId}: this copy lost a race with another save and was dropped`,
+        PersistenceErrorCode.CONFLICT,
+        { sessionId, expectedVersion: STALE_COPY, storedVersion: null }
+      );
+    }
+
     try {
+      // Fixed at the first save, before the write, so every save from this
+      // copy names the same life of the session, including one that started
+      // while an earlier save was still in flight.
+      session.incarnation ??= newIncarnation();
       const sessionState = this.convertToSessionState(sessionId, session, reflexivity);
-      await this.persistenceAdapter.save(sessionId, sessionState);
+      // Conditional on the version this copy was read at, so a copy that
+      // another process has moved past, or deleted, cannot overwrite it.
+      const expectedVersion = session.persistedVersion ?? 0;
+      const newVersion = nextVersion(expectedVersion);
+      await this.persistenceAdapter.save(sessionId, sessionState, { expectedVersion, newVersion });
+      session.persistedVersion = newVersion;
     } catch (error) {
+      // A conflict passes through as the store's own error, so the caller can
+      // tell "someone else wrote first" from "the write failed".
+      if (isVersionConflict(error)) {
+        // Steps still running may hold this same copy; none may save from it.
+        session.persistedVersion = STALE_COPY;
+        throw error;
+      }
       if (error instanceof PersistenceError) {
         throw error;
       }
@@ -269,6 +303,16 @@ export class SessionPersistence {
   }
 
   /**
+   * The stored version of a session, or undefined when the store cannot say
+   * (no adapter, or one without versioning). null means no record.
+   */
+  async getStoredVersion(sessionId: string): Promise<number | null | undefined> {
+    await this.initialize();
+    if (!this.persistenceAdapter?.getVersion) return undefined;
+    return this.persistenceAdapter.getVersion(sessionId);
+  }
+
+  /**
    * Get the persistence adapter
    */
   getPersistenceAdapter(): PersistenceAdapter | null {
@@ -298,6 +342,7 @@ export class SessionPersistence {
       tags: session.tags,
       name: session.name,
       pathMemory: session.pathMemory,
+      incarnation: session.incarnation,
       // Each entry once, flat. It used to be written twice, as `input` and
       // `output`, byte-identical, doubling the largest section of every
       // session file (#415); the reader accepts both shapes.
@@ -325,6 +370,8 @@ export class SessionPersistence {
       tags: sessionState.tags,
       name: sessionState.name,
       pathMemory: sessionState.pathMemory,
+      persistedVersion: sessionState.version ?? 0,
+      incarnation: sessionState.incarnation ?? LEGACY_INCARNATION,
       // Convert history back to ThinkingOperationData format
       history: sessionState.history.map(entry => ({
         ...historyInput(entry),
