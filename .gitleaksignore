@@ -1,0 +1,9 @@
+# Findings that gitleaks reports in this repository's history and that are placeholders.
+# One fingerprint per line: commit:file:rule:line. A new finding is not covered and fails the scan.
+#
+# Example curl commands in documentation that has since been removed from main.
+# The flagged values are the literal placeholders "your-secure-token",
+# "YOUR_ADMIN_KEY" and "CLIENT_ID:CLIENT_SECRET".
+94913686adb4bcb99a087ba9b8b1a862f8d2de27:cloudflare-deployment/README.md:curl-auth-header:308
+77456f69cef9244ce1b872e6ebe24b66a7c88364:cloudflare-deployment/DEPLOYMENT.md:curl-auth-header:75
+77456f69cef9244ce1b872e6ebe24b66a7c88364:cloudflare-deployment/DEPLOYMENT.md:curl-auth-user:91
