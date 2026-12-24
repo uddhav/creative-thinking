@@ -158,7 +158,7 @@ jobs:
           fetch-depth: 0
 
       - name: 🔍 Scan for secrets with Trufflehog
-        uses: trufflesecurity/trufflehog@c56f0b1718634cf6b322558a15e18f4b019939e4 # main
+        uses: trufflesecurity/trufflehog@a8c32a789beff846704ed9d72a1ae66a17bcac5f # main
         with:
           path: ./
           base: main

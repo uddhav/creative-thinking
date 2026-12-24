@@ -236,7 +236,7 @@ jobs:
       # commit. Verified by CI on this PR rather than locally; a workflow
       # expression cannot be exercised any other way.
       - name: 🔐 Check for secrets
-        uses: trufflesecurity/trufflehog@c56f0b1718634cf6b322558a15e18f4b019939e4 # main
+        uses: trufflesecurity/trufflehog@a8c32a789beff846704ed9d72a1ae66a17bcac5f # main
         with:
           path: ./
           base: ${{ github.event_name == 'pull_request' && github.event.repository.default_branch || github.event.before || 'HEAD~1' }}
