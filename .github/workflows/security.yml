@@ -134,7 +134,7 @@ jobs:
 
       - name: 🔍 Run Trivy vulnerability scanner
         if: steps.dockerfile.outputs.exists == 'true'
-        uses: aquasecurity/trivy-action@c03d123cb480c08c69b054af418ea5e69fe6e57e # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
         with:
           image-ref: 'creative-thinking:scan'
           format: 'sarif'
