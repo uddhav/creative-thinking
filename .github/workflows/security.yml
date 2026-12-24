@@ -60,15 +60,37 @@ jobs:
 
       - name: 🔒 Run npm audit
         run: |
-          npm audit --json > audit-report.json
-          cat audit-report.json | jq '.vulnerabilities | to_entries | map(select(.value.severity == "critical" or .value.severity == "high")) | length' > high-vulns-count.txt
-          HIGH_VULNS=$(cat high-vulns-count.txt)
-          if [ "$HIGH_VULNS" -gt 0 ]; then
-            echo "❌ Found $HIGH_VULNS high/critical vulnerabilities"
-            npm audit
+          # npm audit exits 1 on any advisory, a low one included, and this shell
+          # runs with -e. So its exit code is ignored here and jq reads the reports.
+          npm audit --json > audit-report.json || true
+          npm audit --omit=dev --json > audit-report-prod.json || true
+
+          for report in audit-report.json audit-report-prod.json; do
+            if ! jq -e '.vulnerabilities | type == "object"' "$report" > /dev/null; then
+              echo "❌ $report is not an npm audit report"
+              cat "$report"
+              exit 1
+            fi
+          done
+
+          high_or_critical() {
+            jq -r '.vulnerabilities | to_entries | map(select(.value.severity == "critical" or .value.severity == "high")) | .[].key' "$1"
+          }
+          PROD_HIGH=$(high_or_critical audit-report-prod.json)
+          ALL_HIGH=$(high_or_critical audit-report.json)
+
+          # The gate covers what ships to users, the same scope as the PR check in ci.yml.
+          if [ -n "$PROD_HIGH" ]; then
+            echo "❌ High/critical vulnerabilities in production dependencies:"
+            echo "$PROD_HIGH"
+            npm audit --omit=dev || true
             exit 1
-          else
-            echo "✅ No high/critical vulnerabilities found"
+          fi
+          echo "✅ No high/critical vulnerabilities in production dependencies"
+
+          # Development tools are reported as a warning and leave the run green.
+          if [ -n "$ALL_HIGH" ]; then
+            echo "::warning::High/critical advisories in development-only dependencies: $(echo "$ALL_HIGH" | tr '\n' ' ')"
           fi
 
       - name: 🔍 OWASP Dependency Check
