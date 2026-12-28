@@ -91,7 +91,7 @@
     "eslint": "^9.33.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
-    "fast-check": "^4.11.0",
+    "fast-check": "^5.0.1",
     "gpt-tokenizer": "^4.1.2",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
